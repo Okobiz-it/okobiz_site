@@ -10,7 +10,7 @@ export default function PageBanner({ title, className = "", subtitle }: PageBann
   return (
     <section
       style={{ backgroundImage: "url('/assets/sub-banner-DifPcO04.webp')" }}
-      className={`page-banner bg-cover bg-no-repeat bg-center relative h-40 sm:h-48 md:h-52 flex items-center justify-center border-b border-slate-200/80 dark:border-white/10 transition-colors ${className}`}
+      className={`page-banner bg-cover bg-no-repeat bg-center relative h-56 sm:h-64 md:h-72 lg:h-80 flex items-center justify-center border-b border-slate-200/80 dark:border-white/10 transition-colors ${className}`}
     >
       {/* 
         Subtle white-luminous ambient overlay:
@@ -21,8 +21,8 @@ export default function PageBanner({ title, className = "", subtitle }: PageBann
       <div className="absolute inset-0 bg-gradient-to-r from-white/20 via-white/5 to-white/20 dark:from-white/10 dark:via-transparent dark:to-white/10 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-white/15 dark:from-white/10 dark:via-transparent dark:to-white/10 pointer-events-none" />
 
-      <div className="relative z-10 text-center px-4 max-w-4xl mx-auto pt-10 sm:pt-12">
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-widest uppercase text-slate-900 dark:text-white drop-shadow-md transition-colors">
+      <div className="relative z-10 text-center px-4 max-w-4xl mx-auto pt-14 sm:pt-16 md:pt-20">
+        <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-widest uppercase text-slate-900 dark:text-white drop-shadow-md transition-colors">
           {title}
         </h1>
         {subtitle && (

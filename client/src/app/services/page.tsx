@@ -26,7 +26,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ServicesPage() {
-  const services: ServiceClientItem[] = await getServices();
+  const allServices: ServiceClientItem[] = await getServices();
+  const services = allServices.filter(s => s.isActive !== false);
 
   return (
     <section className="bg-white dark:bg-black text-slate-900 dark:text-white min-h-screen">

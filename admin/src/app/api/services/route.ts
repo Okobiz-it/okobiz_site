@@ -4,11 +4,105 @@ import { getDataStore, saveDatastore } from "@/lib/dataStore";
 import { connectDB } from "@/lib/mongodb";
 import ServiceItem from "@/models/ServiceItem";
 import { createSlug } from "@/lib/slug";
+import { CANONICAL_SERVICES, CANONICAL_SERVICE_SLUGS } from "@/lib/canonicalServices";
+
+// Helper to seed or sync the 6 canonical services
+async function ensureCanonicalServicesInDbAndStore() {
+  const store = getDataStore();
+  if (!store.services) store.services = [];
+
+  let storeChanged = false;
+  for (const canonical of CANONICAL_SERVICES) {
+    const existingIndex = store.services.findIndex(
+      s => s.slug === canonical.slug || s._id === canonical._id
+    );
+
+    if (existingIndex === -1) {
+      store.services.push({ ...canonical });
+      storeChanged = true;
+    } else {
+      // Ensure amenities, isActive, etc. exist if missing
+      const curr = store.services[existingIndex];
+      let itemChanged = false;
+      if (curr.isActive === undefined) {
+        curr.isActive = true;
+        itemChanged = true;
+      }
+      if ((!curr.amenities || curr.amenities.length === 0) && canonical.amenities) {
+        curr.amenities = canonical.amenities;
+        itemChanged = true;
+      }
+      if ((!curr.adMediaHighlights || curr.adMediaHighlights.length === 0) && canonical.adMediaHighlights) {
+        curr.adMediaHighlights = canonical.adMediaHighlights;
+        itemChanged = true;
+      }
+      if ((!curr.eventHighlights || curr.eventHighlights.length === 0) && canonical.eventHighlights) {
+        curr.eventHighlights = canonical.eventHighlights;
+        itemChanged = true;
+      }
+      if (itemChanged) storeChanged = true;
+    }
+  }
+
+  // Remove legacy non-canonical services that don't match the 6 canonical slugs
+  const initialLen = store.services.length;
+  // Map old services if they match titles
+  store.services = store.services.filter(s => {
+    return CANONICAL_SERVICE_SLUGS.includes(s.slug) || CANONICAL_SERVICES.some(c => c._id === s._id);
+  });
+  if (store.services.length !== initialLen) {
+    storeChanged = true;
+  }
+
+  if (storeChanged) {
+    saveDatastore(store);
+  }
+
+  try {
+    const db = await connectDB();
+    if (db) {
+      for (const canonical of CANONICAL_SERVICES) {
+        const found = await ServiceItem.findOne({
+          $or: [{ slug: canonical.slug }, { _id: canonical._id }]
+        });
+        if (!found) {
+          await ServiceItem.create({ ...canonical }).catch(() => {});
+        } else {
+          // If found, ensure isActive and amenities are populated if missing
+          const updates: any = {};
+          if (found.isActive === undefined) updates.isActive = true;
+          if ((!found.amenities || found.amenities.length === 0) && canonical.amenities) {
+            updates.amenities = canonical.amenities;
+          }
+          if ((!found.adMediaHighlights || found.adMediaHighlights.length === 0) && canonical.adMediaHighlights) {
+            updates.adMediaHighlights = canonical.adMediaHighlights;
+          }
+          if ((!found.eventHighlights || found.eventHighlights.length === 0) && canonical.eventHighlights) {
+            updates.eventHighlights = canonical.eventHighlights;
+          }
+          if (Object.keys(updates).length > 0) {
+            await ServiceItem.findByIdAndUpdate(found._id, updates).catch(() => {});
+          }
+        }
+      }
+      // Remove legacy non-canonical documents from DB
+      await ServiceItem.deleteMany({
+        slug: { $nin: CANONICAL_SERVICE_SLUGS },
+        _id: { $nin: CANONICAL_SERVICES.map(c => c._id) }
+      }).catch(() => {});
+    }
+  } catch (err: any) {
+    console.warn("MongoDB sync warning for canonical services:", err.message);
+  }
+}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const slug = searchParams.get("slug");
   const id = searchParams.get("id");
+  const all = searchParams.get("all") === "true"; // admin requests pass all=true
+
+  await ensureCanonicalServicesInDbAndStore();
 
   try {
     const db = await connectDB();
@@ -23,34 +117,8 @@ export async function GET(req: Request) {
         if (found) return NextResponse.json({ success: true, data: found });
       }
 
-      const services = await ServiceItem.find().sort({ order: 1, _id: 1 });
-      
-      // If MongoDB has fewer services than default store or missing images, sync defaults
-      const store = getDataStore();
-      if (services.length < store.services.length || services.some(s => !s.image)) {
-        for (const defaultSrv of store.services) {
-          const exists = services.find(s => s.slug === defaultSrv.slug);
-          if (!exists) {
-            const toInsert = { ...defaultSrv, _id: "srv-" + defaultSrv.slug };
-            await ServiceItem.create(toInsert).catch(() => {});
-          } else if (!exists.image || !exists.bannerImage || !exists.whyChooseUs?.length || !exists.pricingPlans?.length) {
-            await ServiceItem.findByIdAndUpdate(exists._id, {
-              title: exists.title || defaultSrv.title,
-              image: exists.image || defaultSrv.image,
-              bannerImage: exists.bannerImage || defaultSrv.bannerImage,
-              bannerSubtitle: exists.bannerSubtitle || defaultSrv.bannerSubtitle,
-              shortDesc: exists.shortDesc || defaultSrv.shortDesc,
-              fullDesc: exists.fullDesc || defaultSrv.fullDesc,
-              whyChooseUs: (exists.whyChooseUs && exists.whyChooseUs.length > 0) ? exists.whyChooseUs : defaultSrv.whyChooseUs,
-              techStack: (exists.techStack && exists.techStack.length > 0) ? exists.techStack : defaultSrv.techStack,
-              pricingPlans: (exists.pricingPlans && exists.pricingPlans.length > 0) ? exists.pricingPlans : defaultSrv.pricingPlans,
-              order: exists.order || defaultSrv.order,
-            }).catch(() => {});
-          }
-        }
-        const updated = await ServiceItem.find().sort({ order: 1, _id: 1 });
-        return NextResponse.json({ success: true, data: updated });
-      }
+      const query = all ? {} : { isActive: { $ne: false } };
+      const services = await ServiceItem.find(query).sort({ order: 1, _id: 1 });
 
       if (services.length > 0) {
         return NextResponse.json({ success: true, data: services });
@@ -61,111 +129,30 @@ export async function GET(req: Request) {
   }
 
   const store = getDataStore();
+  const list = store.services || [];
+
   if (slug) {
-    const item = (store.services || []).find(s => s.slug === slug);
+    const item = list.find(s => s.slug === slug);
     return NextResponse.json({ success: Boolean(item), data: item || null });
   }
   if (id) {
-    const item = (store.services || []).find(s => s._id === id);
+    const item = list.find(s => s._id === id);
     return NextResponse.json({ success: Boolean(item), data: item || null });
   }
 
-  return NextResponse.json({ success: true, data: store.services || [] });
+  const filtered = all ? list : list.filter(s => s.isActive !== false);
+  return NextResponse.json({ success: true, data: filtered });
 }
 
 export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const store = getDataStore();
-    if (!store.services) store.services = [];
-
-    const targetSlug = createSlug(body.slug || body.title || "service") || `service-${Date.now()}`;
-
-    // Duplicate slug check in datastore
-    const storeExists = (store.services || []).some(
-      s => s.slug?.toLowerCase().trim() === targetSlug.toLowerCase().trim()
-    );
-
-    // Duplicate slug check in MongoDB
-    const db = await connectDB();
-    let dbExists = false;
-    if (db) {
-      try {
-        const found = await ServiceItem.findOne({ slug: targetSlug });
-        if (found) dbExists = true;
-      } catch (dbErr: any) {
-        console.warn("MongoDB slug check warning:", dbErr.message);
-      }
-    }
-
-    if (storeExists || dbExists) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: `A service with the slug "${targetSlug}" already exists. Please choose a unique URL slug.`
-        },
-        { status: 400 }
-      );
-    }
-
-    const formattedPricingPlans = Array.isArray(body.pricingPlans)
-      ? body.pricingPlans.map((p: any) => ({
-          name: p.name || "Standard Plan",
-          price: Number(p.price) || 0,
-          discountPrice: Number(p.discountPrice) || 0,
-          period: p.period || "One-Time Setup",
-          badge: p.badge || "",
-          description: p.description || "",
-          features: Array.isArray(p.features)
-            ? p.features
-            : (p.featuresText ? p.featuresText.split("\n").map((f: string) => f.trim()).filter(Boolean) : []),
-          isPopular: Boolean(p.isPopular)
-        }))
-      : [];
-
-    const newService = {
-      _id: "srv-" + Date.now(),
-      title: body.title || "New Service",
-      slug: targetSlug,
-      image: body.thumbnail || body.image || (Array.isArray(body.images) && body.images[0]) || "/assets/website-app-DOXr3sR7.webp",
-      thumbnail: body.thumbnail || body.image || (Array.isArray(body.images) && body.images[0]) || "",
-      mediaType: body.mediaType || (body.video ? "video" : "image"),
-      images: Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []),
-      video: body.video || "",
-      videoThumbnail: body.videoThumbnail || "",
-      bannerImage: body.bannerImage || "",
-      bannerSubtitle: body.bannerSubtitle || "",
-      shortDesc: body.shortDesc || "",
-      fullDesc: body.fullDesc || "",
-      icon: body.icon || "Monitor",
-      features: Array.isArray(body.features)
-        ? body.features
-        : (body.features ? body.features.split("\n").map((f: string) => f.trim()).filter(Boolean) : []),
-      whyChooseUs: Array.isArray(body.whyChooseUs) ? body.whyChooseUs : [],
-      techStack: Array.isArray(body.techStack)
-        ? body.techStack
-        : (body.techStack ? body.techStack.split(",").map((t: string) => t.trim()).filter(Boolean) : []),
-      pricingPlans: formattedPricingPlans,
-      order: Number(body.order) || store.services.length + 1
-    };
-
-    store.services.push(newService);
-    saveDatastore(store);
-
-    let finalDoc = newService;
-    if (db) {
-      try {
-        const created = await ServiceItem.create(newService);
-        if (created) finalDoc = created.toObject ? created.toObject() : created;
-      } catch (dbErr: any) {
-        console.error("MongoDB ServiceItem create error:", dbErr.message);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: finalDoc });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
-  }
+  // Creating arbitrary new services is disabled as per system requirements
+  return NextResponse.json(
+    {
+      success: false,
+      message: "Creating new services has been disabled. The platform has 6 standardized core services that can be edited or toggled on/off."
+    },
+    { status: 403 }
+  );
 }
 
 export async function PUT(req: Request) {
@@ -197,36 +184,34 @@ export async function PUT(req: Request) {
       }));
     }
 
-    if (updates.slug) {
-      updates.slug = createSlug(updates.slug);
+    if (updates.amenities && Array.isArray(updates.amenities)) {
+      updates.amenities = updates.amenities.map((a: any) => ({
+        id: a.id || a.title?.toLowerCase().replace(/[^a-z0-9]/g, "-") || "amenity",
+        title: a.title || "Custom Amenity",
+        tagline: a.tagline || "",
+        description: a.description || "",
+        image: a.image || "",
+        features: Array.isArray(a.features)
+          ? a.features
+          : (a.featuresText ? a.featuresText.split("\n").map((f: string) => f.trim()).filter(Boolean) : []),
+        pricingPlans: Array.isArray(a.pricingPlans)
+          ? a.pricingPlans.map((p: any) => ({
+              name: p.name || "Standard Plan",
+              price: Number(p.price) || 0,
+              discountPrice: Number(p.discountPrice) || 0,
+              period: p.period || "One-Time Setup",
+              badge: p.badge || "",
+              description: p.description || "",
+              features: Array.isArray(p.features) ? p.features : [],
+              isPopular: Boolean(p.isPopular)
+            }))
+          : [],
+        techStack: Array.isArray(a.techStack) ? a.techStack : []
+      }));
+    }
 
-      // Check duplicate slug in datastore
-      const store = getDataStore();
-      const storeExists = (store.services || []).some(
-        s => s.slug?.toLowerCase().trim() === updates.slug.toLowerCase().trim() && s._id !== _id
-      );
-
-      // Check duplicate slug in MongoDB
-      const db = await connectDB();
-      let dbExists = false;
-      if (db) {
-        try {
-          const found = await ServiceItem.findOne({ slug: updates.slug, _id: { $ne: _id } });
-          if (found) dbExists = true;
-        } catch (dbErr: any) {
-          console.warn("MongoDB slug check warning:", dbErr.message);
-        }
-      }
-
-      if (storeExists || dbExists) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: `A service with the slug "${updates.slug}" already exists. Please choose a unique URL slug.`
-          },
-          { status: 400 }
-        );
-      }
+    if (typeof updates.isActive === "boolean") {
+      updates.isActive = updates.isActive;
     }
 
     const store = getDataStore();
@@ -260,17 +245,29 @@ export async function DELETE(req: Request) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "ID required" }, { status: 400 });
 
+    // Canonical services should not be permanently deleted, toggle off instead
     const store = getDataStore();
+    const service = (store.services || []).find(s => s._id === id);
+    if (service && CANONICAL_SERVICES.some(c => c.slug === service.slug)) {
+      service.isActive = false;
+      saveDatastore(store);
+
+      const db = await connectDB();
+      if (db) {
+        await ServiceItem.findByIdAndUpdate(id, { isActive: false }).catch(() => {});
+      }
+      return NextResponse.json({
+        success: true,
+        message: "Canonical service deactivated and hidden from client site."
+      });
+    }
+
     store.services = (store.services || []).filter(s => s._id !== id);
     saveDatastore(store);
 
     const db = await connectDB();
     if (db) {
-      try {
-        await ServiceItem.findByIdAndDelete(id);
-      } catch (dbErr: any) {
-        console.error("MongoDB ServiceItem delete error:", dbErr.message);
-      }
+      await ServiceItem.findByIdAndDelete(id).catch(() => {});
     }
 
     return NextResponse.json({ success: true, message: "Deleted successfully" });

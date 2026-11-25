@@ -254,6 +254,47 @@ export async function sendContactMessage(data: {
   }
 }
 
+export async function sendHireUsInquiry(data: {
+  name: string;
+  email: string;
+  phone: string;
+  serviceTitle: string;
+  amenityTitle?: string;
+  packageTier?: string;
+  budget?: string;
+  projectRequirements?: string;
+}) {
+  try {
+    const res = await apiFetch(`/api/inquiries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        service: `Hire Request: ${data.serviceTitle}${data.amenityTitle ? ` - ${data.amenityTitle}` : ""}${data.packageTier ? ` (${data.packageTier})` : ""}`,
+        message: [
+          `Service: ${data.serviceTitle}`,
+          data.amenityTitle ? `Amenity / Solution: ${data.amenityTitle}` : null,
+          data.packageTier ? `Selected Tier: ${data.packageTier}` : null,
+          data.budget ? `Estimated Budget: ${data.budget}` : null,
+          `Requirements / Notes: ${data.projectRequirements || "No additional notes provided"}`
+        ].filter(Boolean).join("\n")
+      })
+    });
+    const json = await res.json();
+    return {
+      success: json.success !== false,
+      message: "Thank you! Your hire request has reached our engineering team. We will review your requirements and reach out via phone/email within 2 hours."
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      message: "Unable to submit hire inquiry at this moment. Please reach out to us directly on WhatsApp."
+    };
+  }
+}
+
 export async function sendOrder(formData: FormData) {
   try {
     const fullName = formData.get("fullName") as string;
@@ -312,10 +353,37 @@ export async function getPortfolioPdf(): Promise<PortfolioPdfData> {
   return defaultData;
 }
 
+export interface AmenityClientItem {
+  id: string;
+  title: string;
+  tagline?: string;
+  description: string;
+  image?: string;
+  features: string[];
+  pricingPlans: PricingPlan[];
+  techStack?: string[];
+}
+
+export interface AdMediaHighlightItem {
+  title: string;
+  category: string;
+  videoUrl?: string;
+  thumbnail?: string;
+  description?: string;
+}
+
+export interface EventHighlightItem {
+  title: string;
+  type: string;
+  image?: string;
+  description?: string;
+}
+
 export interface ServiceClientItem {
   _id: string;
   title: string;
   slug: string;
+  isActive?: boolean;
   image?: string;
   thumbnail?: string;
   bannerImage?: string;
@@ -330,6 +398,9 @@ export interface ServiceClientItem {
   whyChooseUs?: Array<{ _id?: string; title: string; desc: string }>;
   techStack?: string[];
   pricingPlans?: PricingPlan[];
+  amenities?: AmenityClientItem[];
+  adMediaHighlights?: AdMediaHighlightItem[];
+  eventHighlights?: EventHighlightItem[];
   order?: number;
 }
 

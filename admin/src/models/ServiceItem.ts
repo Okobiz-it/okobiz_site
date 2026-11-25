@@ -16,10 +16,37 @@ export interface IPricingPlan {
   isPopular?: boolean;
 }
 
+export interface IAmenityItem {
+  id: string;
+  title: string;
+  tagline?: string;
+  description: string;
+  image?: string;
+  features: string[];
+  pricingPlans: IPricingPlan[];
+  techStack?: string[];
+}
+
+export interface IAdMediaHighlight {
+  title: string;
+  category: string;
+  videoUrl?: string;
+  thumbnail?: string;
+  description?: string;
+}
+
+export interface IEventHighlight {
+  title: string;
+  type: string;
+  image?: string;
+  description?: string;
+}
+
 export interface IServiceItem {
   _id: string;
   title: string;
   slug: string;
+  isActive: boolean;
   shortDesc: string;
   fullDesc: string;
   icon: string;
@@ -35,6 +62,9 @@ export interface IServiceItem {
   whyChooseUs?: IWhyChooseUsItem[];
   techStack?: string[];
   pricingPlans: IPricingPlan[];
+  amenities?: IAmenityItem[];
+  adMediaHighlights?: IAdMediaHighlight[];
+  eventHighlights?: IEventHighlight[];
   order?: number;
 }
 
@@ -52,10 +82,46 @@ const PricingPlanSchema = new Schema<IPricingPlan>(
   { _id: false }
 );
 
+const AmenitySchema = new Schema<IAmenityItem>(
+  {
+    id: { type: String, required: true },
+    title: { type: String, required: true },
+    tagline: { type: String, default: "" },
+    description: { type: String, default: "" },
+    image: { type: String, default: "" },
+    features: [{ type: String }],
+    pricingPlans: [PricingPlanSchema],
+    techStack: [{ type: String }]
+  },
+  { _id: false }
+);
+
+const AdMediaHighlightSchema = new Schema<IAdMediaHighlight>(
+  {
+    title: { type: String, default: "" },
+    category: { type: String, default: "" },
+    videoUrl: { type: String, default: "" },
+    thumbnail: { type: String, default: "" },
+    description: { type: String, default: "" }
+  },
+  { _id: false }
+);
+
+const EventHighlightSchema = new Schema<IEventHighlight>(
+  {
+    title: { type: String, default: "" },
+    type: { type: String, default: "" },
+    image: { type: String, default: "" },
+    description: { type: String, default: "" }
+  },
+  { _id: false }
+);
+
 const ServiceItemSchema = new Schema<IServiceItem>({
   _id: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
   title: { type: String, required: true },
   slug: { type: String, required: true, unique: true },
+  isActive: { type: Boolean, default: true },
   shortDesc: { type: String, default: "" },
   fullDesc: { type: String, default: "" },
   icon: { type: String, default: "Monitor" },
@@ -76,6 +142,9 @@ const ServiceItemSchema = new Schema<IServiceItem>({
   ],
   techStack: [{ type: String }],
   pricingPlans: [PricingPlanSchema],
+  amenities: [AmenitySchema],
+  adMediaHighlights: [AdMediaHighlightSchema],
+  eventHighlights: [EventHighlightSchema],
   order: { type: Number, default: 0 }
 });
 

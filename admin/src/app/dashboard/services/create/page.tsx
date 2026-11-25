@@ -1,15 +1,11 @@
-import React from "react";
-import { ServiceForm } from "@/components/services/ServiceForm";
+import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Add New Service | Okobiz Admin",
+  title: "Service Management | Okobiz Admin",
 };
 
 export default function CreateServicePage() {
-  return (
-    <div className="w-full">
-      <ServiceForm isEdit={false} />
-    </div>
-  );
+  redirect("/dashboard/services");
 }
+
 

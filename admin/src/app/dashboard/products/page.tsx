@@ -105,18 +105,22 @@ export default function ProductsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-gray-800">
         <div>
+          <Link
+            href="/dashboard/services"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-[#0167D6] dark:hover:text-white mb-2 font-semibold transition"
+          >
+            <span>&larr; Services / Business Software</span>
+          </Link>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-              Finished Products &amp; SaaS Systems
+              Business Software Products &amp; SaaS Systems
             </h1>
             <span className="text-xs px-2.5 py-0.5 rounded-[4px] bg-blue-50 text-[#0167D6] border border-blue-200 dark:bg-blue-900/30 dark:text-[#3368B2] dark:border-blue-800/40 font-bold">
               {products.length} Items
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-gray-400 mt-1">
-            Showcase, sell, and configure finished software products with multiple
-            screenshots, front videos, rich text descriptions, and editable
-            pricing plans.
+            Configure turnkey software products, ERPs, and POS systems for the Business Software service offering.
           </p>
         </div>
 
@@ -125,7 +129,7 @@ export default function ProductsPage() {
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#0167D6] hover:bg-blue-600 text-white text-white-always text-xs font-bold transition shadow-md shadow-blue-500/20 cursor-pointer"
         >
           <Plus size={16} />
-          <span>Add New Product</span>
+          <span>Add New Software Product</span>
         </Link>
       </div>
 

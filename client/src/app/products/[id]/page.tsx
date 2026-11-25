@@ -113,10 +113,10 @@ function ProductDetailContent() {
             onRetry={fetchProduct}
           />
           <Link
-            href="/products"
+            href="/services/business-software"
             className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-slate-200 dark:bg-gray-800 text-slate-800 dark:text-gray-200 hover:bg-slate-300 dark:hover:bg-gray-700 text-xs font-semibold transition"
           >
-            <ArrowLeft size={14} /> Back to Products Catalog
+            <ArrowLeft size={14} /> Back to Business Software
           </Link>
         </div>
       </div>
@@ -172,10 +172,10 @@ function ProductDetailContent() {
       <div className="bg-slate-100 dark:bg-[#111215] border-b border-slate-200 dark:border-gray-800/80 py-3.5">
         <div className="max-w-screen-2xl mx-auto px-4 lg:px-12 xl:px-20 flex items-center justify-between">
           <Link
-            href="/products"
+            href="/services/business-software"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-gray-400 hover:text-[#0167D6] dark:hover:text-white transition"
           >
-            <ArrowLeft size={14} /> Back to Products
+            <ArrowLeft size={14} /> Back to Business Software
           </Link>
 
           <div className="flex items-center gap-2">

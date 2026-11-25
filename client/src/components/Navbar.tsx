@@ -10,7 +10,6 @@ const NAV_LINKS = [
   { title: "Home", link: "/" },
   { title: "Services", link: "/services" },
   { title: "Portfolio", link: "/portfolio" },
-  { title: "Products", link: "/products" },
   { title: "Blogs", link: "/blog" },
   { title: "Gallery", link: "/gallery" },
   { title: "Contact Us", link: "/contact-us" },
@@ -34,14 +33,19 @@ export default function Navbar() {
     if (link === "/") {
       return pathname === "/";
     }
-    if (link === "/products") {
-      return pathname === "/products" || pathname.startsWith("/products/") || pathname === "/demo" || pathname.startsWith("/demo/");
+    if (link === "/services") {
+      return (
+        pathname === "/services" ||
+        pathname.startsWith("/services/") ||
+        pathname.endsWith("-service") ||
+        pathname === "/products" ||
+        pathname.startsWith("/products/") ||
+        pathname === "/demo" ||
+        pathname.startsWith("/demo/")
+      );
     }
     if (link === "/portfolio") {
       return pathname === "/portfolio" || pathname.startsWith("/portfolio/");
-    }
-    if (link === "/services") {
-      return pathname === "/services" || pathname.startsWith("/services/") || pathname.endsWith("-service");
     }
     if (link === "/blog") {
       return pathname === "/blog" || pathname.startsWith("/blog/") || pathname.startsWith("/blogs");
