@@ -1,0 +1,405 @@
+{
+  "salesmen": [
+    {
+      "_id": "sm-1",
+      "employee_code": "SLM-001",
+      "name": "Rafiqul Hasan",
+      "role": "Senior Software Sales Lead",
+      "phone": "01711223301",
+      "email": "rafiqul@okobiz.com",
+      "specialized_industries": [
+        "Manufacturing & Distribution",
+        "Corporate & Enterprise",
+        "E-Commerce & Retail"
+      ],
+      "monthly_target": 500000,
+      "commission_rate": 7,
+      "territory": "Dhaka South & Motijheel",
+      "bio": "Specializes in enterprise ERP, multi-branch BizPOS, and B2B wholesale portals.",
+      "status": "Active",
+      "updated_at": "2026-11-25T10:00:00.000Z"
+    },
+    {
+      "_id": "sm-2",
+      "employee_code": "SLM-002",
+      "name": "Nusrat Jahan",
+      "role": "Software Solutions Consultant",
+      "phone": "01811223302",
+      "email": "nusrat@okobiz.com",
+      "specialized_industries": [
+        "E-Commerce & Retail",
+        "Healthcare & Diagnostics",
+        "Education & EdTech"
+      ],
+      "monthly_target": 350000,
+      "commission_rate": 6,
+      "territory": "Dhaka North (Banani / Gulshan / Uttara)",
+      "bio": "Handles custom Next.js e-commerce, clinic/hospital booking software, and recurring SaaS clients.",
+      "status": "Active",
+      "updated_at": "2026-11-25T10:00:00.000Z"
+    },
+    {
+      "_id": "sm-3",
+      "employee_code": "SLM-003",
+      "name": "Tanvir Ahmed",
+      "role": "Business Development Executive",
+      "phone": "01911223303",
+      "email": "tanvir@okobiz.com",
+      "specialized_industries": [
+        "Real Estate & Construction",
+        "Hospitality & Restaurant"
+      ],
+      "monthly_target": 250000,
+      "commission_rate": 5,
+      "territory": "Nationwide & Remote",
+      "bio": "Focuses on lead qualification (C0 -> C1), product demos, and restaurant/hotel POS.",
+      "status": "Active",
+      "updated_at": "2026-11-25T10:00:00.000Z"
+    }
+  ],
+  "customers": [
+    {
+      "_id": "cus-101",
+      "customer_code": "OKB-C-0101",
+      "customer_name": "Tariqul Islam",
+      "company_name": "ABC Trading Ltd.",
+      "designation": "Head of Procurement",
+      "industry": "Manufacturing & Distribution",
+      "business_type": "Enterprise",
+      "phone": "01711000124",
+      "whatsapp": "01711000124",
+      "email": "tariqul@abctrading.example.com",
+      "city": "Dhaka",
+      "address": "House 42, Dilkusha C/A, Motijheel",
+      "software_interest": "BizPOS Multi-Branch + Wholesale ERP",
+      "requirements_notes": "Needs 4 warehouse sync, dealer credit ledger, and monthly AMC.",
+      "funnel_stage": "UM",
+      "stage_history": [
+        {
+          "id": "sh-1",
+          "from_stage": "C2",
+          "to_stage": "C3",
+          "changed_at": "2026-11-12T10:00:00Z",
+          "changed_by": "Rafiqul Hasan",
+          "note": "Approved technical scope"
+        },
+        {
+          "id": "sh-2",
+          "from_stage": "C3",
+          "to_stage": "UM",
+          "changed_at": "2026-11-18T16:00:00Z",
+          "changed_by": "Rafiqul Hasan",
+          "note": "Deployed live & enrolled in monthly AMC"
+        }
+      ],
+      "assigned_salesman_id": "sm-1",
+      "assigned_salesman_name": "Rafiqul Hasan",
+      "lead_source": "Website",
+      "deal_value": 250000,
+      "paid_amount": 205000,
+      "due_amount": 45000,
+      "recurring_amc_monthly": 12000,
+      "payment_status": "Partial",
+      "payment_history": [
+        {
+          "id": "pay-1",
+          "amount": 125000,
+          "date": "2026-11-12",
+          "method": "Bank",
+          "note": "50% Advance"
+        },
+        {
+          "id": "pay-2",
+          "amount": 80000,
+          "date": "2026-11-20",
+          "method": "Bank",
+          "note": "Milestone 2 Payment"
+        }
+      ],
+      "last_contacted_at": "2026-11-24",
+      "last_contact_fashion": "AMC / Maintenance Review",
+      "next_touch_date": "2026-11-29",
+      "next_touch_fashion": "Module Upsell Pitch",
+      "touch_count": 7,
+      "status": "Active",
+      "created_at": "2026-11-02T09:00:00.000Z",
+      "updated_at": "2026-11-24T15:00:00.000Z"
+    },
+    {
+      "_id": "cus-102",
+      "customer_code": "OKB-C-0102",
+      "customer_name": "Reza Karim",
+      "company_name": "Glamour Lifestyle BD",
+      "designation": "Founder",
+      "industry": "E-Commerce & Retail",
+      "business_type": "B2C",
+      "phone": "01712345678",
+      "whatsapp": "01712345678",
+      "email": "reza.karim@example.com",
+      "city": "Dhaka",
+      "address": "Bashundhara R/A, Dhaka",
+      "software_interest": "Women's Clothing & Cosmetics E-Commerce Website",
+      "requirements_notes": "Quotation okobiz/bizpos/003/24/26 sent. Needs bKash & Steadfast courier API.",
+      "funnel_stage": "C2",
+      "stage_history": [
+        {
+          "id": "sh-3",
+          "from_stage": "C0",
+          "to_stage": "C1",
+          "changed_at": "2026-11-23T11:00:00Z",
+          "changed_by": "Nusrat Jahan",
+          "note": "Intro call completed"
+        },
+        {
+          "id": "sh-4",
+          "from_stage": "C1",
+          "to_stage": "C2",
+          "changed_at": "2026-11-24T14:00:00Z",
+          "changed_by": "Nusrat Jahan",
+          "note": "Sent 30,000 BDT quotation"
+        }
+      ],
+      "assigned_salesman_id": "sm-2",
+      "assigned_salesman_name": "Nusrat Jahan",
+      "lead_source": "Facebook Ads",
+      "deal_value": 30000,
+      "paid_amount": 0,
+      "due_amount": 30000,
+      "recurring_amc_monthly": 2500,
+      "payment_status": "Unpaid",
+      "payment_history": [],
+      "last_contacted_at": "2026-11-24",
+      "last_contact_fashion": "WhatsApp Demo",
+      "next_touch_date": "2026-11-26",
+      "next_touch_fashion": "Phone Check-in",
+      "touch_count": 3,
+      "status": "Active",
+      "created_at": "2026-11-22T10:00:00.000Z",
+      "updated_at": "2026-11-24T14:00:00.000Z"
+    },
+    {
+      "_id": "cus-103",
+      "customer_code": "OKB-C-0103",
+      "customer_name": "Mahmudul Hasan",
+      "company_name": "Dhaka Skyline Developers",
+      "designation": "Managing Director",
+      "industry": "Real Estate & Construction",
+      "business_type": "B2B",
+      "phone": "01911223345",
+      "whatsapp": "01911223345",
+      "email": "mahmud@skylinedhaka.example.com",
+      "city": "Dhaka",
+      "address": "Road 11, Banani, Dhaka",
+      "software_interest": "Real Estate Booking & Property CRM Portal",
+      "requirements_notes": "Comparing pricing for flat inventory + installment tracking.",
+      "funnel_stage": "C3",
+      "stage_history": [
+        {
+          "id": "sh-5",
+          "from_stage": "C2",
+          "to_stage": "C3",
+          "changed_at": "2026-11-21T16:30:00Z",
+          "changed_by": "Tanvir Ahmed",
+          "note": "Negotiating annual payment plan"
+        }
+      ],
+      "assigned_salesman_id": "sm-3",
+      "assigned_salesman_name": "Tanvir Ahmed",
+      "lead_source": "Referral",
+      "deal_value": 320000,
+      "paid_amount": 100000,
+      "due_amount": 220000,
+      "recurring_amc_monthly": 8000,
+      "payment_status": "Partial",
+      "payment_history": [
+        {
+          "id": "pay-3",
+          "amount": 100000,
+          "date": "2026-11-22",
+          "method": "Bank",
+          "note": "Booking Token"
+        }
+      ],
+      "last_contacted_at": "2026-11-23",
+      "last_contact_fashion": "On-site Meeting",
+      "next_touch_date": "2026-11-27",
+      "next_touch_fashion": "On-site Meeting",
+      "touch_count": 5,
+      "status": "Active",
+      "created_at": "2026-11-15T11:00:00.000Z",
+      "updated_at": "2026-11-23T15:00:00.000Z"
+    },
+    {
+      "_id": "cus-104",
+      "customer_code": "OKB-C-0104",
+      "customer_name": "Dr. Farhana Rahman",
+      "company_name": "MedLife Diagnostics",
+      "designation": "Director",
+      "industry": "Healthcare & Diagnostics",
+      "business_type": "B2B",
+      "phone": "01819887766",
+      "whatsapp": "01819887766",
+      "email": "farhana@medlife.example.com",
+      "city": "Chattogram",
+      "software_interest": "Diagnostic Center Lab & Appointment Software",
+      "funnel_stage": "C1",
+      "stage_history": [
+        {
+          "id": "sh-6",
+          "from_stage": "C0",
+          "to_stage": "C1",
+          "changed_at": "2026-11-24T12:00:00Z",
+          "changed_by": "Nusrat Jahan",
+          "note": "Demo scheduled"
+        }
+      ],
+      "assigned_salesman_id": "sm-2",
+      "assigned_salesman_name": "Nusrat Jahan",
+      "lead_source": "LinkedIn",
+      "deal_value": 180000,
+      "paid_amount": 0,
+      "due_amount": 180000,
+      "recurring_amc_monthly": 5000,
+      "payment_status": "Unpaid",
+      "payment_history": [],
+      "last_contacted_at": "2026-11-24",
+      "last_contact_fashion": "Phone Check-in",
+      "next_touch_date": "2026-11-26",
+      "next_touch_fashion": "WhatsApp Demo",
+      "touch_count": 2,
+      "status": "Active",
+      "created_at": "2026-11-20T09:00:00.000Z",
+      "updated_at": "2026-11-24T12:00:00.000Z"
+    },
+    {
+      "_id": "cus-105",
+      "customer_code": "OKB-C-0105",
+      "customer_name": "Kamrul Hasan",
+      "company_name": "Spice Garden Restaurant",
+      "designation": "Owner",
+      "industry": "Hospitality & Restaurant",
+      "business_type": "B2C",
+      "phone": "01611445566",
+      "whatsapp": "01611445566",
+      "city": "Sylhet",
+      "software_interest": "Restaurant POS + QR Menu Ordering",
+      "funnel_stage": "C0",
+      "stage_history": [],
+      "assigned_salesman_id": "sm-3",
+      "assigned_salesman_name": "Tanvir Ahmed",
+      "lead_source": "Facebook Ads",
+      "deal_value": 25000,
+      "paid_amount": 0,
+      "due_amount": 25000,
+      "recurring_amc_monthly": 1500,
+      "payment_status": "Unpaid",
+      "payment_history": [],
+      "last_contacted_at": "2026-11-25",
+      "last_contact_fashion": "Promotional Offer",
+      "next_touch_date": "2026-11-26",
+      "next_touch_fashion": "Phone Check-in",
+      "touch_count": 1,
+      "status": "Active",
+      "created_at": "2026-11-25T08:00:00.000Z",
+      "updated_at": "2026-11-25T08:00:00.000Z"
+    }
+  ],
+  "meetings": [
+    {
+      "_id": "mtg-1",
+      "customer_id": "cus-104",
+      "customer_name": "Dr. Farhana Rahman",
+      "company_name": "MedLife Diagnostics",
+      "salesman_id": "sm-2",
+      "salesman_name": "Nusrat Jahan",
+      "title": "Live Diagnostic Lab Software Demo",
+      "meeting_type": "Software Demo",
+      "fashion": "WhatsApp Demo",
+      "scheduled_date": "2026-11-26",
+      "scheduled_time": "11:30",
+      "location_or_link": "https://meet.google.com/okobiz-demo-lab",
+      "status": "Scheduled",
+      "created_at": "2026-11-24T12:00:00.000Z"
+    },
+    {
+      "_id": "mtg-2",
+      "customer_id": "cus-103",
+      "customer_name": "Mahmudul Hasan",
+      "company_name": "Dhaka Skyline Developers",
+      "salesman_id": "sm-3",
+      "salesman_name": "Tanvir Ahmed",
+      "title": "Final Pricing & Timeline Negotiation",
+      "meeting_type": "Proposal Review",
+      "fashion": "On-site Meeting",
+      "scheduled_date": "2026-11-27",
+      "scheduled_time": "15:00",
+      "location_or_link": "Banani Road 11 Office",
+      "status": "Scheduled",
+      "created_at": "2026-11-23T15:00:00.000Z"
+    },
+    {
+      "_id": "mtg-3",
+      "customer_id": "cus-101",
+      "customer_name": "Tariqul Islam",
+      "company_name": "ABC Trading Ltd.",
+      "salesman_id": "sm-1",
+      "salesman_name": "Rafiqul Hasan",
+      "title": "Mobile Field App Upsell & AMC Review",
+      "meeting_type": "Upsell / AMC Review",
+      "fashion": "Module Upsell Pitch",
+      "scheduled_date": "2026-11-29",
+      "scheduled_time": "16:00",
+      "location_or_link": "Motijheel Dilkusha C/A",
+      "status": "Scheduled",
+      "created_at": "2026-11-24T16:00:00.000Z"
+    }
+  ],
+  "campaigns": [
+    {
+      "_id": "cmp-1",
+      "name": "Year-End BizPOS -> ERP Upgrade Drive",
+      "software_product": "BizPOS Multi-Branch ERP",
+      "offer_summary": "20% Off ERP upgrade + 3 months free AMC for existing UM & C2 retail clients",
+      "fashion": "Module Upsell Pitch",
+      "target_stages": [
+        "C2",
+        "C3",
+        "UM"
+      ],
+      "target_industries": [
+        "E-Commerce & Retail",
+        "Manufacturing & Distribution"
+      ],
+      "start_date": "2026-11-20",
+      "end_date": "2026-12-31",
+      "budget": 35000,
+      "reached_count": 85,
+      "converted_count": 12,
+      "owner_salesman_name": "Rafiqul Hasan",
+      "status": "Active",
+      "created_at": "2026-11-20T09:00:00.000Z"
+    },
+    {
+      "_id": "cmp-2",
+      "name": "E-Commerce Launch Bundle 2026",
+      "software_product": "Custom Next.js E-Commerce Suite",
+      "offer_summary": "Free Steadfast + bKash gateway integration on bookings before Dec 15",
+      "fashion": "Social Media Ads",
+      "target_stages": [
+        "C0",
+        "C1"
+      ],
+      "target_industries": [
+        "E-Commerce & Retail"
+      ],
+      "start_date": "2026-11-15",
+      "end_date": "2026-12-15",
+      "budget": 50000,
+      "reached_count": 420,
+      "converted_count": 19,
+      "owner_salesman_name": "Nusrat Jahan",
+      "status": "Active",
+      "created_at": "2026-11-15T10:00:00.000Z"
+    }
+  ]
+}

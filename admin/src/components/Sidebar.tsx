@@ -26,6 +26,14 @@ import {
   Image,
   ChevronDown,
   ChevronRight,
+  Contact,
+  GitBranch,
+  CalendarClock,
+  UserCheck,
+  Megaphone,
+  Wallet,
+  Bot,
+  FolderKanban,
 } from "lucide-react";
 
 interface SubMenuItem {
@@ -74,6 +82,21 @@ const MENU_ITEMS: MenuItem[] = [
     ],
   },
   {
+    name: "CRM",
+    href: "/dashboard/crm",
+    icon: Contact,
+    subItems: [
+      { name: "Customer Profiling", href: "/dashboard/crm", icon: Users },
+      { name: "Sales Pipeline (Opportunities)", href: "/dashboard/crm/funnels", icon: GitBranch },
+      { name: "Projects (Delivery)", href: "/dashboard/crm/projects", icon: FolderKanban },
+      { name: "Sales Hierarchy & Team", href: "/dashboard/crm/salesmen", icon: UserCheck },
+      { name: "Meet Schedule & Re-touch", href: "/dashboard/crm/meetings", icon: CalendarClock },
+      { name: "Finances & R/Y/G Split", href: "/dashboard/crm/finances", icon: Wallet },
+      { name: "Promotional Campaigns", href: "/dashboard/crm/campaigns", icon: Megaphone },
+      { name: "Sales Machine (15 Jobs)", href: "/dashboard/crm/automations", icon: Bot },
+    ],
+  },
+  {
     name: "Quotation & Bill",
     href: "/dashboard/quotations",
     icon: FileText,
@@ -94,6 +117,9 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
   const isRouteActive = (href: string) => {
     if (href === "/dashboard") {
       return pathname === "/dashboard";
+    }
+    if (href === "/dashboard/crm") {
+      return pathname === "/dashboard/crm" || pathname.startsWith("/dashboard/crm/customers/");
     }
     if (href === "/dashboard/quotations") {
       return (

@@ -3272,6 +3272,432 @@
   ],
   "quotations": [
     {
+      "_id": "quote-1796878960271",
+      "ref_no": "okobiz/bill/dec/002/26",
+      "quote_date": "2026-12-10T00:00:00.000Z",
+      "client_name": "Refayet Hossain",
+      "organization_name": "Wajiha Motors",
+      "address": "Sarkari College Mor, Terminal Road, Mirzapur, Dinajpur",
+      "phone": "01974796781",
+      "email": "hossenrafaet@gmail.com",
+      "subject": "Bill for Website Development and Software of Wajiha Motors",
+      "software_columns": [],
+      "software_rows": [
+        {
+          "sl": 1,
+          "scope": "Website Design & Development",
+          "particulars": "",
+          "amount": 25000
+        },
+        {
+          "sl": 2,
+          "scope": "License fee for Wajiha Motors Software",
+          "particulars": "",
+          "amount": 5000
+        },
+        {
+          "sl": 3,
+          "scope": "Wajiha Motors Software [10/12/2026 - 10/12/2027]",
+          "particulars": "",
+          "amount": 6000
+        }
+      ],
+      "software_amount": 36000,
+      "plan_name": "",
+      "billing_cycle": "",
+      "license_fee_title": "One-time Setup & License Fee",
+      "license_fee_amount": 0,
+      "subscription_amount": 0,
+      "recurring_note": "",
+      "has_hardware": false,
+      "hardware_columns": [],
+      "hardware_rows": [],
+      "hardware_amount": 0,
+      "grand_total": 36000,
+      "in_words": "Thirty-Six Thousand Taka Only.",
+      "project_breakdown": "",
+      "terms_conditions": "",
+      "client_requirements": "",
+      "deliverables": "",
+      "additional_notes": "",
+      "company_signatory_name": "Admin & Accounts",
+      "company_signatory_title": "Okobiz",
+      "company_phone": "+880 1973590937",
+      "company_email": "info@okobiz.com",
+      "doc_type": "BILL",
+      "parent_id": null,
+      "root_ref_no": "okobiz/bill/dec/002/26",
+      "revision_number": 0,
+      "is_revised": false,
+      "revised_to_id": null,
+      "bill_rows": [
+        {
+          "sl": 1,
+          "expense_head": "Website Design & Development",
+          "amount": 25000
+        },
+        {
+          "sl": 2,
+          "expense_head": "License fee for Wajiha Motors Software",
+          "amount": 5000
+        },
+        {
+          "sl": 3,
+          "expense_head": "Wajiha Motors Software [10/12/2026 - 10/12/2027]",
+          "amount": 6000
+        }
+      ],
+      "sub_total": 36000,
+      "has_advance_payment": false,
+      "advance_amount": 0,
+      "advance_label": "Already Paid / Advance",
+      "status": "SENT",
+      "email_sent_at": null,
+      "created_at": "2026-12-10T05:02:40.272Z",
+      "updated_at": "2026-12-10T05:02:40.272Z",
+      "__v": 0
+    },
+    {
+      "_id": "quote-1796463886090",
+      "ref_no": "okobiz/bill/dec/001/26",
+      "quote_date": "2026-12-05T00:00:00.000Z",
+      "client_name": "A S M Zahiruddin",
+      "organization_name": "deyney.com",
+      "address": "Lionhati, Nandipara, Dhaka",
+      "phone": "01917692900",
+      "email": "asmzahiruddin@gmail.com",
+      "subject": "Advance for Website Design & Development",
+      "software_columns": [],
+      "software_rows": [
+        {
+          "sl": 1,
+          "scope": "Website Design & Development",
+          "particulars": "",
+          "amount": 10000
+        }
+      ],
+      "software_amount": 10000,
+      "plan_name": "",
+      "billing_cycle": "",
+      "license_fee_title": "One-time Setup & License Fee",
+      "license_fee_amount": 0,
+      "subscription_amount": 0,
+      "recurring_note": "",
+      "has_hardware": false,
+      "hardware_columns": [],
+      "hardware_rows": [],
+      "hardware_amount": 0,
+      "grand_total": 10000,
+      "in_words": "Ten Thousand Taka Only.",
+      "project_breakdown": "",
+      "terms_conditions": "",
+      "client_requirements": "",
+      "deliverables": "",
+      "additional_notes": "",
+      "company_signatory_name": "Admin & Accounts",
+      "company_signatory_title": "Okobiz",
+      "company_phone": "+880 1973590937",
+      "company_email": "info@okobiz.com",
+      "doc_type": "BILL",
+      "parent_id": null,
+      "root_ref_no": "okobiz/bill/dec/001/26",
+      "revision_number": 0,
+      "is_revised": false,
+      "revised_to_id": null,
+      "bill_rows": [
+        {
+          "sl": 1,
+          "expense_head": "Website Design & Development",
+          "amount": 10000
+        }
+      ],
+      "sub_total": 10000,
+      "has_advance_payment": false,
+      "advance_amount": 0,
+      "advance_label": "Already Paid / Advance",
+      "status": "SENT",
+      "email_sent_at": null,
+      "created_at": "2026-12-05T09:44:46.090Z",
+      "updated_at": "2026-12-05T09:44:46.090Z",
+      "__v": 0
+    },
+    {
+      "_id": "quote-1795859868996",
+      "ref_no": "okobiz/bizpos/003/28/26",
+      "quote_date": "2026-11-28T00:00:00.000Z",
+      "client_name": "ASM Johir Uddin",
+      "organization_name": "",
+      "address": "",
+      "phone": "",
+      "email": "",
+      "subject": "Quotation for Creating Multi-Vendor E-Commerce Website",
+      "software_columns": [
+        {
+          "key": "sl",
+          "label": "SL",
+          "width": "7%"
+        },
+        {
+          "key": "scope",
+          "label": "Scope of Work",
+          "width": "28%"
+        },
+        {
+          "key": "particulars",
+          "label": "PARTICULARS",
+          "width": "51%"
+        },
+        {
+          "key": "amount",
+          "label": "AMOUNT",
+          "width": "14%"
+        }
+      ],
+      "software_rows": [
+        {
+          "sl": 1,
+          "scope": "Homepage Design & Development",
+          "particulars": "Responsive homepage with featured listings, categories, latest products, popular vendors and promotional sections."
+        },
+        {
+          "sl": 2,
+          "scope": "Product Categories & Listings",
+          "particulars": "Dynamic product categories, searchable listings, filters, sorting, pricing, product images and detailed product information."
+        },
+        {
+          "sl": 3,
+          "scope": "Product Details & Vendor Information",
+          "particulars": "Individual listing pages with product descriptions, image galleries, pricing, vendor information and contact options."
+        },
+        {
+          "sl": 4,
+          "scope": "Vendor Registration & Account Management",
+          "particulars": "Vendor registration, login, profile management and dedicated vendor dashboard to manage their listings."
+        },
+        {
+          "sl": 5,
+          "scope": "Vendor Product Listing Management",
+          "particulars": "Vendors can create, edit, update and remove product listings, upload images and manage listing information."
+        },
+        {
+          "sl": 6,
+          "scope": "Listing Approval & Moderation",
+          "particulars": "Admin review and approval system for vendor-submitted listings before they become publicly visible."
+        },
+        {
+          "sl": 7,
+          "scope": "Admin Product & Inventory Management",
+          "particulars": "Admin can independently publish products, manage listings, update pricing, edit product information and control inventory."
+        },
+        {
+          "sl": 8,
+          "scope": "Customer Inquiry & Communication",
+          "particulars": "Customers can contact vendors through displayed contact information, inquiry forms and integrated live chat without creating an account."
+        },
+        {
+          "sl": "9",
+          "scope": "Live Chat Integration",
+          "particulars": "Real-time communication system allowing customers to chat directly with vendors about product listings."
+        },
+        {
+          "sl": "10",
+          "scope": "Vendor & Customer Management",
+          "particulars": "Admin can manage vendor accounts, review vendor information, monitor listings and manage customer inquiries."
+        },
+        {
+          "sl": 11,
+          "scope": "Admin Dashboard & Marketplace Control",
+          "particulars": "Centralized dashboard to manage categories, listings, vendors, approvals, products, inventory, inquiries."
+        },
+        {
+          "sl": 12,
+          "scope": "Courier API Integration",
+          "particulars": "Integration of courier services through the admin panel for managing eligible deliveries."
+        },
+        {
+          "sl": 13,
+          "scope": "Responsive Design, SEO & Deployment",
+          "particulars": "Mobile, tablet and desktop compatibility, basic SEO optimization, performance configuration and production deployment."
+        }
+      ],
+      "software_amount": 45000,
+      "plan_name": "",
+      "billing_cycle": "",
+      "license_fee_title": "One-time Setup & License Fee",
+      "license_fee_amount": 0,
+      "subscription_amount": 0,
+      "recurring_note": "",
+      "has_hardware": false,
+      "hardware_columns": [],
+      "hardware_rows": [],
+      "hardware_amount": 0,
+      "grand_total": 45000,
+      "in_words": "Forty-Five Thousand Taka Only.",
+      "project_breakdown": "",
+      "terms_conditions": "<p><strong>Project Tenor:</strong> 15 Working Days</p><p><strong>Programming Stack:</strong> MERN Stack (Next.js, Express, Mongo DB and Node.js), Tailwind CSS, Multer, Node mailer, Socket IO etc.</p><p><strong>***Note:</strong> The following goods and services must be purchased from your end: a mobile OTP bundle pack, Android track API, Cloudinary API, Mongo DB server storage, SSL licenses for e-commerce, your domain and hosting. Later, we will let you know if we need anything more.</p><h3>TERMS &amp; CONDITIONS</h3><ol data-spread=\"true\" start=\"1\"><li><p>This budget does not include VAT or any other additional charges.</p></li><li><p>The customer will provide all content, images, written company information any other necessary items.</p></li><li><p>To Start the project, 50% advance of full payment is required and rest 50% to be paid at the time of final delivery.</p></li><li><p>Delivery Must be collected within 07 Days from the delivery date. If delivery not collected, the order will be cancelled by 01 month</p></li><li><p>This quotation will valid for 15 days from the issue date. After this period the price, terms may be subject to review based on project requirements and market conditions.</p></li><li><p>Company will provide first three months’ free maintenance.</p></li><li><p>10% service fee applies if we involve any third-party services.</p></li><li><p>We offer free maintenance for the first Three months.</p></li><li><p>The website language will be developed in English. Any additional language version will incur extra charges.</p></li><li><p><strong>What will you provide us?</strong></p><p>a. Your Company Logo (PNG format without background.)</p><p>b. Your Domain &amp; Hosting Access.</p><p>c. Contact information (WhatsApp, Contact number, address, Google map link etc.)</p><p>d. Social Media links (Facebook, Instagram, YouTube etc.)</p><p>e. Courier / Delivery API (If applicable)</p><p>f. Payment Gateway API access (If You have)</p><p>g. Bulk sms API (If You have)</p><p>h. Content for policy all pages &amp; about page</p></li><li><p><strong>What access you will get from okobiz:</strong></p><p>a. You will receive the admin panel link along with you E-mail Id &amp; Password. If you wish, you can change the password later.</p><p>b. Additionally, guidance will be provided on how to operate the website effectively.</p><p>c. Okobiz, always ensures the privacy of your business remains protected</p></li></ol>",
+      "client_requirements": "",
+      "deliverables": "",
+      "additional_notes": "",
+      "company_signatory_name": "Md. Sorower Jahan",
+      "company_signatory_title": "CEO | Okobiz",
+      "company_phone": "+880 1973590937",
+      "company_email": "info@okobiz.com",
+      "doc_type": "QUOTATION",
+      "parent_id": null,
+      "root_ref_no": "okobiz/bizpos/003/28/26",
+      "revision_number": 0,
+      "is_revised": false,
+      "revised_to_id": null,
+      "bill_rows": [],
+      "sub_total": 0,
+      "has_advance_payment": false,
+      "advance_amount": 0,
+      "advance_label": "Already Paid / Advance",
+      "status": "SENT",
+      "email_sent_at": null,
+      "created_at": "2026-11-28T09:57:48.996Z",
+      "updated_at": "2026-11-28T09:57:48.996Z",
+      "__v": 0
+    },
+    {
+      "_id": "quote-1795697472075",
+      "ref_no": "okobiz/bizpos/002/26/26",
+      "quote_date": "2026-11-26T00:00:00.000Z",
+      "client_name": "Rifayet Hossain",
+      "organization_name": "Wajiha Motors",
+      "address": "Dinajpur, Bangladesh",
+      "phone": "",
+      "email": "",
+      "subject": "Quotation for Website Design & Development for Wajiha Motors",
+      "software_columns": [
+        {
+          "key": "sl",
+          "label": "SL",
+          "width": "7%"
+        },
+        {
+          "key": "scope",
+          "label": "Scope of Work",
+          "width": "28%"
+        },
+        {
+          "key": "particulars",
+          "label": "PARTICULARS",
+          "width": "51%"
+        },
+        {
+          "key": "amount",
+          "label": "AMOUNT",
+          "width": "14%"
+        }
+      ],
+      "software_rows": [
+        {
+          "sl": 1,
+          "scope": "Homepage Design & Development",
+          "particulars": "Responsive homepage featuring car sales, parts store, services, featured products, promotional sections and key business information."
+        },
+        {
+          "sl": 2,
+          "scope": "Car Sales & Vehicle Catalogue",
+          "particulars": "Manage new and refurbished cars with categories, search, filters, sorting, specifications and listing details."
+        },
+        {
+          "sl": 3,
+          "scope": "Vehicle Details & Inquiry",
+          "particulars": "Vehicle image gallery, specifications, inspection reports, EMI estimator, test-drive requests and purchase inquiries."
+        },
+        {
+          "sl": 4,
+          "scope": "Automotive Parts Store",
+          "particulars": "Parts catalogue with categories, brands, car compatibility, search, filters, stock status and product listings."
+        },
+        {
+          "sl": 5,
+          "scope": "Product Details & Shopping Cart",
+          "particulars": "Product specifications, SKU, pricing, reviews, compatibility checker, quantity selection, cart and checkout functionality."
+        },
+        {
+          "sl": 6,
+          "scope": "Auto Services & Combo Packages",
+          "particulars": "Service categories, individual service details, pricing, bundled packages and promotional offers."
+        },
+        {
+          "sl": 7,
+          "scope": "Service Booking & Estimation",
+          "particulars": "Vehicle information, service selection, add-ons, date/time slots, estimated pricing and booking confirmation."
+        },
+        {
+          "sl": 8,
+          "scope": "Payment & Checkout Configuration",
+          "particulars": "Checkout process and payment with Bkash and Nagad."
+        },
+        {
+          "sl": 9,
+          "scope": "Order & Booking Management",
+          "particulars": "Manage customer orders, service bookings, order status, payment status and booking updates."
+        },
+        {
+          "sl": 10,
+          "scope": "Admin Panel Development",
+          "particulars": "Centralized dashboard to manage cars, parts, services, combo packages, orders, bookings, customers and website content."
+        },
+        {
+          "sl": 11,
+          "scope": "Inventory & Product Management",
+          "particulars": "Add, edit and delete products, manage vehicle and parts inventory, update stock quantities, pricing and availability."
+        },
+        {
+          "sl": 12,
+          "scope": "Customer Management",
+          "particulars": "View customer profiles, contact information, purchase history, inquiries and booking records."
+        },
+        {
+          "sl": 13,
+          "scope": "Responsive Design, SEO & Deployment",
+          "particulars": "Mobile, tablet and desktop compatibility, basic on-page SEO, performance optimization and production deployment."
+        }
+      ],
+      "software_amount": 20000,
+      "plan_name": "",
+      "billing_cycle": "",
+      "license_fee_title": "",
+      "license_fee_amount": 0,
+      "subscription_amount": 0,
+      "recurring_note": "",
+      "has_hardware": false,
+      "hardware_columns": [],
+      "hardware_rows": [],
+      "hardware_amount": 0,
+      "grand_total": 20000,
+      "in_words": "Twenty Thousand Taka Only.",
+      "project_breakdown": "",
+      "terms_conditions": "<p><strong>Project Tenor:</strong> 15 Working Days</p><p><strong>Programming Stack:</strong> MERN Stack (Next.js, Express, Mongo DB and Node.js), Tailwind CSS, Multer, Node mailer, Socket IO etc.</p><p><strong>***Note:</strong> The following goods and services must be purchased from your end: a mobile OTP bundle pack, Android track API, Cloudinary API, Mongo DB server storage, SSL licenses for e-commerce, your domain and hosting. Later, we will let you know if we need anything more.</p><h3>TERMS &amp; CONDITIONS</h3><ol data-spread=\"true\" start=\"1\"><li><p>This budget does not include VAT or any other additional charges.</p></li><li><p>The customer will provide all content, images, written company information any other necessary items.</p></li><li><p>To Start the project, 50% advance of full payment is required and rest 50% to be paid at the time of final delivery.</p></li><li><p>Delivery Must be collected within 07 Days from the delivery date. If delivery not collected, the order will be cancelled by 01 month</p></li><li><p>This quotation will valid for 15 days from the issue date. After this period the price, terms may be subject to review based on project requirements and market conditions.</p></li><li><p>Company will provide first three months’ free maintenance.</p></li><li><p>10% service fee applies if we involve any third-party services.</p></li><li><p>We offer free maintenance for the first Three months.</p></li><li><p>The website language will be developed in English. Any additional language version will incur extra charges.</p></li><li><p><strong>What will you provide us?</strong></p><p>a. Your Company Logo (PNG format without background.)</p><p>b. Your Domain &amp; Hosting Access.</p><p>c. Contact information (WhatsApp, Contact number, address, Google map link etc.)</p><p>d. Social Media links (Facebook, Instagram, YouTube etc.)</p><p>e. Courier / Delivery API (If applicable)</p><p>f. Payment Gateway API access (If You have)</p><p>g. Bulk sms API (If You have)</p><p>h. Content for policy all pages &amp; about page</p></li><li><p><strong>What access you will get from okobiz:</strong></p><p>a. You will receive the admin panel link along with you E-mail Id &amp; Password. If you wish, you can change the password later.</p><p>b. Additionally, guidance will be provided on how to operate the website effectively.</p><p>c. Okobiz, always ensures the privacy of your business remains protected</p></li></ol>",
+      "client_requirements": "",
+      "deliverables": "",
+      "additional_notes": "",
+      "company_signatory_name": "Md. Sorower Jahan",
+      "company_signatory_title": "CEO | Okobiz",
+      "company_phone": "+880 1973590937",
+      "company_email": "info@okobiz.com",
+      "doc_type": "QUOTATION",
+      "parent_id": null,
+      "root_ref_no": "okobiz/bizpos/002/26/26",
+      "revision_number": 0,
+      "is_revised": false,
+      "revised_to_id": null,
+      "bill_rows": [],
+      "sub_total": 0,
+      "has_advance_payment": false,
+      "advance_amount": 0,
+      "advance_label": "Already Paid / Advance",
+      "status": "SENT",
+      "email_sent_at": null,
+      "created_at": "2026-11-26T12:51:12.075Z",
+      "updated_at": "2026-11-26T12:54:23.034Z",
+      "__v": 0
+    },
+    {
       "_id": "quote-1795518251724",
       "ref_no": "okobiz/bizpos/003/24/26",
       "quote_date": "2026-11-24T00:00:00.000Z",
