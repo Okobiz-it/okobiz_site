@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { okobizFetch } from "@/lib/okobiz-client";
+import { bizposFetch } from "@/lib/bizpos-client";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, context: RouteContext) {
     }
 
     const { id } = await context.params;
-    const result = await okobizFetch(`/api/super-admin/notices/${encodeURIComponent(id)}`, {
+    const result = await bizposFetch(`/api/super-admin/notices/${encodeURIComponent(id)}`, {
       method: "GET",
     });
 
@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
 
     const { id } = await context.params;
     const body = await req.json();
-    const result = await okobizFetch(`/api/super-admin/notices/${encodeURIComponent(id)}`, {
+    const result = await bizposFetch(`/api/super-admin/notices/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     });
@@ -66,7 +66,7 @@ export async function DELETE(_req: NextRequest, context: RouteContext) {
     }
 
     const { id } = await context.params;
-    const result = await okobizFetch(`/api/super-admin/notices/${encodeURIComponent(id)}`, {
+    const result = await bizposFetch(`/api/super-admin/notices/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
 

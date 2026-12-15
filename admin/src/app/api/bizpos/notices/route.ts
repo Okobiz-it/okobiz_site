@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { okobizFetch } from "@/lib/okobiz-client";
+import { bizposFetch } from "@/lib/bizpos-client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     }
 
     const qs = req.nextUrl.search || "";
-    const result = await okobizFetch(`/api/super-admin/notices${qs}`, { method: "GET" });
+    const result = await bizposFetch(`/api/super-admin/notices${qs}`, { method: "GET" });
     return NextResponse.json(
       result.ok
         ? { success: true, data: result.data }
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const result = await okobizFetch("/api/super-admin/notices", {
+    const result = await bizposFetch("/api/super-admin/notices", {
       method: "POST",
       body: JSON.stringify(body),
     });

@@ -161,7 +161,7 @@ export default function BizPosVerificationsPage() {
 
   const loadTabCounts = useCallback(async () => {
     try {
-      const res = await fetch("/api/okobiz/verifications?status=ALL");
+      const res = await fetch("/api/bizpos/verifications?status=ALL");
       const json = await res.json();
       if (res.ok && json.success && Array.isArray(json.data)) {
         setAllForCounts(json.data);
@@ -193,7 +193,7 @@ export default function BizPosVerificationsPage() {
         if (range.end) params.set("end_date", range.end);
       }
 
-      const res = await fetch(`/api/okobiz/verifications?${params.toString()}`);
+      const res = await fetch(`/api/bizpos/verifications?${params.toString()}`);
       const json = await res.json();
       if (!res.ok || !json.success) {
         setApiError(json.message || "Failed to load verifications from BizPos backend");
@@ -271,7 +271,7 @@ export default function BizPosVerificationsPage() {
     if (!window.confirm(`Approve "${biz.name || biz.id}" and activate subscription?`)) return;
     setSubmittingAction(true);
     try {
-      const res = await fetch("/api/okobiz/verifications", {
+      const res = await fetch("/api/bizpos/verifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -298,7 +298,7 @@ export default function BizPosVerificationsPage() {
     if (!rejectTarget) return;
     setSubmittingAction(true);
     try {
-      const res = await fetch("/api/okobiz/verifications", {
+      const res = await fetch("/api/bizpos/verifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -330,7 +330,7 @@ export default function BizPosVerificationsPage() {
     }
     setSubmittingAction(true);
     try {
-      const res = await fetch("/api/okobiz/verifications", {
+      const res = await fetch("/api/bizpos/verifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -361,7 +361,7 @@ export default function BizPosVerificationsPage() {
     ) {
       return;
     }
-    const res = await fetch(`/api/okobiz/verifications?id=${encodeURIComponent(String(biz.id))}`, {
+    const res = await fetch(`/api/bizpos/verifications?id=${encodeURIComponent(String(biz.id))}`, {
       method: "DELETE",
     });
     const json = await res.json();
@@ -997,7 +997,7 @@ export default function BizPosVerificationsPage() {
                         </p>
                         <div className="flex flex-wrap gap-2">
                           <a
-                            href={`/api/okobiz/pdf-proxy?url=${encodeURIComponent(inspectTarget.trade_license_doc)}`}
+                            href={`/api/bizpos/pdf-proxy?url=${encodeURIComponent(inspectTarget.trade_license_doc)}`}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#0167D6] hover:bg-blue-700 !text-white text-[11px] font-semibold transition"
@@ -1005,7 +1005,7 @@ export default function BizPosVerificationsPage() {
                             <ExternalLink className="w-3.5 h-3.5" /> View / Read Full PDF
                           </a>
                           <a
-                            href={`/api/okobiz/pdf-proxy?url=${encodeURIComponent(inspectTarget.trade_license_doc)}&download=1`}
+                            href={`/api/bizpos/pdf-proxy?url=${encodeURIComponent(inspectTarget.trade_license_doc)}&download=1`}
                             download
                             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition"
                           >
@@ -1025,7 +1025,7 @@ export default function BizPosVerificationsPage() {
 
                     {showEmbeddedPdf && (
                       <iframe
-                        src={`/api/okobiz/pdf-proxy?url=${encodeURIComponent(inspectTarget.trade_license_doc)}`}
+                        src={`/api/bizpos/pdf-proxy?url=${encodeURIComponent(inspectTarget.trade_license_doc)}`}
                         title="Trade License PDF"
                         className="w-full h-80 rounded-lg border border-slate-200"
                       />

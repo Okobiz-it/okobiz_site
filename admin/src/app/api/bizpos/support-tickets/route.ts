@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { buildOkobizProxyPayload, okobizFetch } from "@/lib/okobiz-client";
+import { buildBizPosProxyPayload, bizposFetch } from "@/lib/bizpos-client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -10,11 +10,11 @@ export async function GET(req: NextRequest) {
     }
 
     const qs = req.nextUrl.search || "";
-    const result = await okobizFetch(`/api/super-admin/support-tickets${qs}`, {
+    const result = await bizposFetch(`/api/super-admin/support-tickets${qs}`, {
       method: "GET",
     });
 
-    return NextResponse.json(buildOkobizProxyPayload(result), { status: result.status });
+    return NextResponse.json(buildBizPosProxyPayload(result), { status: result.status });
   } catch (error) {
     return NextResponse.json(
       {
@@ -34,12 +34,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json();
-    const result = await okobizFetch("/api/super-admin/support-tickets", {
+    const result = await bizposFetch("/api/super-admin/support-tickets", {
       method: "PATCH",
       body: JSON.stringify(body),
     });
 
-    return NextResponse.json(buildOkobizProxyPayload(result), { status: result.status });
+    return NextResponse.json(buildBizPosProxyPayload(result), { status: result.status });
   } catch (error) {
     return NextResponse.json(
       {

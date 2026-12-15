@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { okobizFetch } from "@/lib/okobiz-client";
+import { buildBizPosProxyPayload, bizposFetch } from "@/lib/bizpos-client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -10,21 +10,16 @@ export async function GET(req: NextRequest) {
     }
 
     const qs = req.nextUrl.search || "";
-    const result = await okobizFetch(`/api/super-admin/notices/eligible-businesses${qs}`, {
+    const result = await bizposFetch(`/api/super-admin/live-chat/sessions${qs}`, {
       method: "GET",
     });
 
-    return NextResponse.json(
-      result.ok
-        ? { success: true, data: result.data }
-        : { success: false, message: result.error, data: result.data },
-      { status: result.status }
-    );
+    return NextResponse.json(buildBizPosProxyPayload(result), { status: result.status });
   } catch (error) {
     return NextResponse.json(
       {
         success: false,
-        message: error instanceof Error ? error.message : "Failed to fetch eligible businesses",
+        message: error instanceof Error ? error.message : "Failed to fetch live chat sessions",
       },
       { status: 500 }
     );

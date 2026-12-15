@@ -1,4 +1,4 @@
-export function extractOkobizList<T = Record<string, unknown>>(
+export function extractBizPosList<T = Record<string, unknown>>(
   payload: unknown,
   candidateKeys: string[] = ["items", "data", "results", "notices", "tickets", "sessions", "businesses"]
 ): T[] {
@@ -21,7 +21,7 @@ export function extractOkobizList<T = Record<string, unknown>>(
   return [];
 }
 
-export function extractOkobizItem<T = Record<string, unknown>>(
+export function extractBizPosItem<T = Record<string, unknown>>(
   payload: unknown,
   candidateKeys: string[] = ["notice", "ticket", "session", "data", "item"]
 ): T | null {

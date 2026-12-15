@@ -90,7 +90,7 @@ export default function BizPosLiveChatPage() {
         params.set("limit", "30");
         if (search.trim()) params.set("search", search.trim());
 
-        const res = await fetch(`/api/okobiz/live-chat/sessions?${params.toString()}`);
+        const res = await fetch(`/api/bizpos/live-chat/sessions?${params.toString()}`);
         const json = await res.json();
         if (!res.ok || !json.success) {
           setApiError(json.message || "Failed to load live chat sessions");
@@ -121,7 +121,7 @@ export default function BizPosLiveChatPage() {
     async (id: number | string, silent = false) => {
       if (!silent) setLoadingThread(true);
       try {
-        const res = await fetch(`/api/okobiz/live-chat/sessions/${encodeURIComponent(String(id))}`);
+        const res = await fetch(`/api/bizpos/live-chat/sessions/${encodeURIComponent(String(id))}`);
         const json = await res.json();
         if (res.ok && json.success && json.data) {
           setActiveSession(json.data);
@@ -168,7 +168,7 @@ export default function BizPosLiveChatPage() {
     setSending(true);
     try {
       const res = await fetch(
-        `/api/okobiz/live-chat/sessions/${encodeURIComponent(String(activeSession.id))}`,
+        `/api/bizpos/live-chat/sessions/${encodeURIComponent(String(activeSession.id))}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -191,7 +191,7 @@ export default function BizPosLiveChatPage() {
   const handleStatusChange = async (newStatus: string) => {
     if (!activeSession) return;
     const res = await fetch(
-      `/api/okobiz/live-chat/sessions/${encodeURIComponent(String(activeSession.id))}`,
+      `/api/bizpos/live-chat/sessions/${encodeURIComponent(String(activeSession.id))}`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { buildOkobizProxyPayload, okobizFetch } from "@/lib/okobiz-client";
+import { buildBizPosProxyPayload, bizposFetch } from "@/lib/bizpos-client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -10,8 +10,8 @@ export async function GET(req: NextRequest) {
     }
 
     const qs = req.nextUrl.search || "";
-    const result = await okobizFetch(`/api/super-admin/verifications${qs}`, { method: "GET" });
-    return NextResponse.json(buildOkobizProxyPayload(result), { status: result.status });
+    const result = await bizposFetch(`/api/super-admin/verifications${qs}`, { method: "GET" });
+    return NextResponse.json(buildBizPosProxyPayload(result), { status: result.status });
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error instanceof Error ? error.message : "Failed to fetch verifications" },
@@ -28,12 +28,12 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const result = await okobizFetch("/api/super-admin/verifications", {
+    const result = await bizposFetch("/api/super-admin/verifications", {
       method: "POST",
       body: JSON.stringify(body),
     });
 
-    return NextResponse.json(buildOkobizProxyPayload(result), { status: result.status });
+    return NextResponse.json(buildBizPosProxyPayload(result), { status: result.status });
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error instanceof Error ? error.message : "Verification action failed" },
@@ -50,11 +50,11 @@ export async function DELETE(req: NextRequest) {
     }
 
     const qs = req.nextUrl.search || "";
-    const result = await okobizFetch(`/api/super-admin/verifications${qs}`, {
+    const result = await bizposFetch(`/api/super-admin/verifications${qs}`, {
       method: "DELETE",
     });
 
-    return NextResponse.json(buildOkobizProxyPayload(result), { status: result.status });
+    return NextResponse.json(buildBizPosProxyPayload(result), { status: result.status });
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error instanceof Error ? error.message : "Failed to delete business" },

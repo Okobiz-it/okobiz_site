@@ -38,12 +38,14 @@ import {
   LifeBuoy,
   MessagesSquare,
   Globe,
+  UserPlus,
 } from "lucide-react";
 
 interface SubMenuItem {
   name: string;
   href: string;
   icon?: any;
+  subItems?: SubMenuItem[];
 }
 
 interface MenuItem {
@@ -119,6 +121,15 @@ const MENU_ITEMS: MenuItem[] = [
       { name: "Pending Approvals & KYC", href: "/dashboard/bizpos/verifications", icon: ShieldCheck },
       { name: "Support Tickets", href: "/dashboard/bizpos/support-tickets", icon: LifeBuoy },
       { name: "Live Chat Enquiries", href: "/dashboard/bizpos/live-chat", icon: MessagesSquare },
+      {
+        name: "Staff Management",
+        href: "/dashboard/bizpos/staffs",
+        icon: Users,
+        subItems: [
+          { name: "Create Staff", href: "/dashboard/bizpos/staffs/create", icon: UserPlus },
+          { name: "Staff List", href: "/dashboard/bizpos/staffs", icon: Users },
+        ],
+      },
     ],
   },
 ];
@@ -153,13 +164,18 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
     if (href === "/dashboard/quotations/manage-bills") {
       return pathname === "/dashboard/quotations/manage-bills";
     }
+    if (href === "/dashboard/bizpos/staffs") {
+      return pathname === "/dashboard/bizpos/staffs";
+    }
     return pathname === href || pathname.startsWith(href + "/");
   };
 
   // Check if a parent menu has an active subitem
-  const hasActiveSubItem = (item: MenuItem) => {
+  const hasActiveSubItem = (item: { subItems?: SubMenuItem[] }): boolean => {
     if (!item.subItems) return false;
-    return item.subItems.some((sub) => isRouteActive(sub.href));
+    return item.subItems.some(
+      (sub) => isRouteActive(sub.href) || (sub.subItems ? hasActiveSubItem(sub) : false)
+    );
   };
 
   // Expandable menus state
@@ -403,7 +419,59 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
                   <div className="pl-3.5 pr-1 py-0.5 space-y-0.5 animate-in fade-in-50 duration-150">
                     {item.subItems.map((sub) => {
                       const SubIcon = sub.icon || Icon;
-                      const isSubActive = isRouteActive(sub.href);
+                      const hasNested = Boolean(sub.subItems && sub.subItems.length > 0);
+                      const isNestedActive = hasNested && hasActiveSubItem(sub);
+                      const isSubActive = isRouteActive(sub.href) || isNestedActive;
+
+                      if (hasNested && sub.subItems) {
+                        const isSubOpen = openMenus[sub.name] ?? isNestedActive;
+                        return (
+                          <div key={sub.name} className="space-y-0.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleMenu(sub.name)}
+                              className={`w-full flex items-center justify-between rounded-[4px] text-[13.4px] font-medium py-1.5 px-3 transition duration-150 cursor-pointer border-0 !border-none !shadow-none ${
+                                isNestedActive
+                                  ? "!bg-blue-50/70 text-[#0167D6] dark:!bg-blue-900/20 dark:text-blue-400 font-semibold"
+                                  : "!bg-transparent text-slate-600 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 truncate">
+                                <SubIcon size={15} className="shrink-0" />
+                                <span className="truncate">{sub.name}</span>
+                              </div>
+                              {isSubOpen ? (
+                                <ChevronDown size={13} className="text-slate-400 shrink-0" />
+                              ) : (
+                                <ChevronRight size={13} className="text-slate-400 shrink-0" />
+                              )}
+                            </button>
+                            {isSubOpen && (
+                              <div className="pl-4 space-y-0.5">
+                                {sub.subItems.map((leaf) => {
+                                  const LeafIcon = leaf.icon || SubIcon;
+                                  const isLeafActive = isRouteActive(leaf.href);
+                                  return (
+                                    <Link
+                                      key={leaf.href}
+                                      href={leaf.href}
+                                      onClick={onClose}
+                                      className={`flex items-center gap-2 rounded-[4px] text-[12.8px] font-medium py-1.5 px-2.5 transition duration-150 border-0 !border-none !shadow-none ${
+                                        isLeafActive
+                                          ? "!bg-[#0167D6] text-white text-white-always shadow-xs font-semibold"
+                                          : "!bg-transparent text-slate-500 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
+                                      }`}
+                                    >
+                                      <LeafIcon size={14} className="shrink-0" />
+                                      <span className="truncate">{leaf.name}</span>
+                                    </Link>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
 
                       return (
                         <Link

@@ -32,7 +32,7 @@ function getBizPosConfig() {
   return { baseUrls, clientId, clientSecret };
 }
 
-export function clearOkobizTokenCache(baseUrl?: string) {
+export function clearBizPosTokenCache(baseUrl?: string) {
   if (baseUrl) {
     tokenCacheByBaseUrl.delete(baseUrl);
   } else {
@@ -132,17 +132,17 @@ export async function getBizPosAccessToken(
   return promise;
 }
 
-export interface OkobizApiResult<T = unknown> {
+export interface BizPosApiResult<T = unknown> {
   ok: boolean;
   status: number;
   data: T;
   error?: string;
 }
 
-export async function okobizFetch<T = unknown>(
+export async function bizposFetch<T = unknown>(
   path: string,
   init: RequestInit = {}
-): Promise<OkobizApiResult<T>> {
+): Promise<BizPosApiResult<T>> {
   const { baseUrls, clientId, clientSecret } = getBizPosConfig();
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const attemptErrors: string[] = [];
@@ -171,7 +171,7 @@ export async function okobizFetch<T = unknown>(
 
       // If token expired or was revoked early, refresh once and retry on this baseUrl
       if (res.status === 401) {
-        clearOkobizTokenCache(baseUrl);
+        clearBizPosTokenCache(baseUrl);
         token = await getBizPosAccessToken(baseUrl, clientId, clientSecret, true);
         res = await execute(token);
       }
@@ -227,7 +227,7 @@ export async function okobizFetch<T = unknown>(
   };
 }
 
-export function buildOkobizProxyPayload(result: OkobizApiResult) {
+export function buildBizPosProxyPayload(result: BizPosApiResult) {
   if (result.ok) {
     if (result.data && typeof result.data === "object" && !Array.isArray(result.data)) {
       const obj = result.data as Record<string, unknown>;

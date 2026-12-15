@@ -127,7 +127,7 @@ export default function BizPosSupportTicketsPage() {
       if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
       if (search.trim()) params.set("search", search.trim());
 
-      const res = await fetch(`/api/okobiz/support-tickets?${params.toString()}`);
+      const res = await fetch(`/api/bizpos/support-tickets?${params.toString()}`);
       const json = await res.json();
       if (!res.ok || !json.success) {
         setApiError(json.message || "Failed to load support tickets");
@@ -176,7 +176,7 @@ export default function BizPosSupportTicketsPage() {
   }, [businessFilter, statusFilter, categoryFilter, priorityFilter, search]);
 
   const handleStatusChange = async (ticket: SupportTicket, newStatus: string) => {
-    const res = await fetch("/api/okobiz/support-tickets", {
+    const res = await fetch("/api/bizpos/support-tickets", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ticketId: ticket.id, status: newStatus }),
@@ -194,7 +194,7 @@ export default function BizPosSupportTicketsPage() {
   };
 
   const handlePriorityChange = async (ticket: SupportTicket, newPriority: string) => {
-    const res = await fetch(`/api/okobiz/support-tickets/${encodeURIComponent(String(ticket.id))}`, {
+    const res = await fetch(`/api/bizpos/support-tickets/${encodeURIComponent(String(ticket.id))}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ priority: newPriority }),
@@ -215,7 +215,7 @@ export default function BizPosSupportTicketsPage() {
     setActiveTicket(ticket);
     setLoadingThread(true);
     try {
-      const res = await fetch(`/api/okobiz/support-tickets/${encodeURIComponent(String(ticket.id))}`);
+      const res = await fetch(`/api/bizpos/support-tickets/${encodeURIComponent(String(ticket.id))}`);
       const json = await res.json();
       if (res.ok && json.success && json.data) {
         setActiveTicket(json.data);
@@ -231,7 +231,7 @@ export default function BizPosSupportTicketsPage() {
     setSendingReply(true);
     try {
       const res = await fetch(
-        `/api/okobiz/support-tickets/${encodeURIComponent(String(activeTicket.id))}/replies`,
+        `/api/bizpos/support-tickets/${encodeURIComponent(String(activeTicket.id))}/replies`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
