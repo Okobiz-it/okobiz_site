@@ -608,7 +608,7 @@ export default function BizPosSupportTicketsPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+            <div className="p-5 space-y-3 overflow-y-auto flex-1 min-h-0 text-xs">
               {/* Original Message */}
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                 <div className="flex justify-between text-[10px] text-slate-400 mb-1">

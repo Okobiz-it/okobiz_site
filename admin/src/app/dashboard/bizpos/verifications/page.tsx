@@ -805,7 +805,7 @@ export default function BizPosVerificationsPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs overflow-y-auto">
+            <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1 min-h-0">
               {/* bKash / Payment Verification Card — only show bKash details when payment_method is MANUAL_BKASH or bKash slip/trx exists */}
               {(inspectTarget.payment_method === "MANUAL_BKASH" ||
                 inspectTarget.payment_screenshot ||

@@ -298,9 +298,9 @@ export default function BizPosLiveChatPage() {
       </div>
 
       {/* Split-pane Console */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[580px]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-270px)] lg:min-h-[520px] lg:max-h-[680px]">
         {/* Left Inbox */}
-        <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-2xs flex flex-col overflow-hidden">
+        <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-2xs flex flex-col min-h-0 overflow-hidden">
           <div className="p-3 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
@@ -345,7 +345,7 @@ export default function BizPosLiveChatPage() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {loadingList ? (
               <div className="p-6 text-center text-xs text-slate-400">Loading sessions...</div>
             ) : sessions.length === 0 ? (
@@ -413,7 +413,7 @@ export default function BizPosLiveChatPage() {
         </div>
 
         {/* Right Conversation Pane */}
-        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-2xs flex flex-col overflow-hidden">
+        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-2xs flex flex-col min-h-0 overflow-hidden">
           {!activeSession ? (
             <div className="flex-1 flex items-center justify-center text-xs text-slate-400 p-8">
               Select a live chat session on the left to view and reply.
@@ -476,7 +476,7 @@ export default function BizPosLiveChatPage() {
               </div>
 
               {/* Messages Thread */}
-              <div className="flex-1 p-5 space-y-3 overflow-y-auto bg-slate-50/40 dark:bg-slate-950/30 h-[430px]">
+              <div className="flex-1 min-h-0 p-5 space-y-3 overflow-y-auto bg-slate-50/40 dark:bg-slate-950/30">
                 {loadingThread ? (
                   <div className="text-center text-xs text-slate-400 py-8">
                     Loading conversation...
