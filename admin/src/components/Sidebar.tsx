@@ -34,6 +34,10 @@ import {
   Wallet,
   Bot,
   FolderKanban,
+  ShieldCheck,
+  LifeBuoy,
+  MessagesSquare,
+  Globe,
 } from "lucide-react";
 
 interface SubMenuItem {
@@ -105,6 +109,16 @@ const MENU_ITEMS: MenuItem[] = [
       { name: "Create Bill", href: "/dashboard/quotations/create-bill", icon: FilePlus },
       { name: "Manage Quotations", href: "/dashboard/quotations", icon: Files },
       { name: "Manage Bills", href: "/dashboard/quotations/manage-bills", icon: Receipt },
+    ],
+  },
+  {
+    name: "BizPos",
+    href: "/dashboard/bizpos/verifications",
+    icon: Globe,
+    subItems: [
+      { name: "Pending Approvals & KYC", href: "/dashboard/bizpos/verifications", icon: ShieldCheck },
+      { name: "Support Tickets", href: "/dashboard/bizpos/support-tickets", icon: LifeBuoy },
+      { name: "Live Chat Enquiries", href: "/dashboard/bizpos/live-chat", icon: MessagesSquare },
     ],
   },
 ];
