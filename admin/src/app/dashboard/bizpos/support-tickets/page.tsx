@@ -1,21 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
-  Headphones,
-  RefreshCw,
-  Search,
-  MessageSquare,
-  Send,
-  X,
-  AlertCircle,
-  Layers,
-  Clock,
-  CheckCircle2,
-  Wrench,
-  Store,
-  User,
-  Bug,
+  Headphones, RefreshCw, Search, MessageSquare, Send, X, AlertCircle,
+  Layers, Clock, CheckCircle2, Wrench, Store, User, Bug,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,18 +81,12 @@ function getStatusClass(status?: string): string {
 }
 
 export default function BizPosSupportTicketsPage() {
-  const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const queryClient = useQueryClient();
   const [businessMap, setBusinessMap] = useState<Record<string, string>>({});
   const [categoryList, setCategoryList] = useState<string[]>([]);
 
-  const [totalItems, setTotalItems] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
   const [page, setPage] = useState(1);
   const limit = 20;
-
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [businessFilter, setBusinessFilter] = useState("ALL");
@@ -112,14 +96,24 @@ export default function BizPosSupportTicketsPage() {
 
   // Thread Drawer / Modal
   const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
-  const [loadingThread, setLoadingThread] = useState(false);
   const [replyText, setReplyText] = useState("");
-  const [sendingReply, setSendingReply] = useState(false);
 
-  const loadTickets = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
+  const filterParams = useMemo(
+    () => ({
+      page,
+      limit,
+      businessFilter,
+      statusFilter,
+      categoryFilter,
+      priorityFilter,
+      search: search.trim(),
+    }),
+    [page, limit, businessFilter, statusFilter, categoryFilter, priorityFilter, search]
+  );
+
+  const ticketsQuery = useQuery({
+    queryKey: queryKeys.bizpos.tickets(filterParams),
+    queryFn: async () => {
       const params = new URLSearchParams();
       params.set("page", String(page));
       params.set("limit", String(limit));
@@ -128,130 +122,144 @@ export default function BizPosSupportTicketsPage() {
       if (categoryFilter !== "ALL") params.set("category", categoryFilter);
       if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
       if (search.trim()) params.set("search", search.trim());
+      return apiJson<{
+        success: boolean;
+        data?: SupportTicket[];
+        counts?: Record<string, number>;
+        pagination?: { total?: number; totalPages?: number };
+      }>(`/api/bizpos/support-tickets?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+  });
 
-      const res = await fetch(`/api/bizpos/support-tickets?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setApiError(json.message || "Failed to load support tickets");
-        setTickets([]);
-      } else {
-        const list: SupportTicket[] = Array.isArray(json.data) ? json.data : [];
-        setTickets(list);
-        if (json.counts && typeof json.counts === "object") {
-          setCounts(json.counts);
-        }
-        const pag = json.pagination || {};
-        setTotalItems(Number(pag.total ?? list.length));
-        setTotalPages(Math.max(1, Number(pag.totalPages ?? 1)));
-
-        // Accumulate known businesses & categories so dropdowns don't go blank when filtering
-        setBusinessMap((prev) => {
-          const next = { ...prev };
-          for (const t of list) {
-            const bid = String(t.business_id || t.business?.id || "");
-            const bname = t.business?.name || "";
-            if (bid && bname) next[bid] = bname;
-          }
-          return next;
-        });
-        setCategoryList((prev) => {
-          const set = new Set(prev);
-          for (const t of list) {
-            if (t.category) set.add(t.category);
-          }
-          return Array.from(set);
-        });
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, businessFilter, statusFilter, categoryFilter, priorityFilter, search]);
+  const tickets = ticketsQuery.data?.data ?? [];
+  const counts = ticketsQuery.data?.counts ?? {};
+  const totalItems = Number(ticketsQuery.data?.pagination?.total ?? tickets.length);
+  const totalPages = Math.max(1, Number(ticketsQuery.data?.pagination?.totalPages ?? 1));
+  const loading = ticketsQuery.isLoading || (ticketsQuery.isFetching && !ticketsQuery.data);
+  const apiError = ticketsQuery.error instanceof Error ? ticketsQuery.error.message : null;
 
   useEffect(() => {
-    loadTickets();
-  }, [loadTickets]);
+    if (tickets.length === 0) return;
+    setBusinessMap((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const t of tickets) {
+        const bid = String(t.business_id || t.business?.id || "");
+        const bname = t.business?.name || "";
+        if (bid && bname && next[bid] !== bname) {
+          next[bid] = bname;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setCategoryList((prev) => {
+      const set = new Set(prev);
+      for (const t of tickets) {
+        if (t.category) set.add(t.category);
+      }
+      return set.size === prev.length ? prev : Array.from(set);
+    });
+  }, [tickets]);
+
+  const threadQuery = useQuery({
+    queryKey: queryKeys.bizpos.ticketDetail(activeTicket?.id ?? ""),
+    queryFn: () =>
+      apiJson<{ success: boolean; data?: SupportTicket }>(
+        `/api/bizpos/support-tickets/${encodeURIComponent(String(activeTicket!.id))}`
+      ),
+    enabled: Boolean(activeTicket?.id),
+  });
+
+  const loadingThread = threadQuery.isFetching && !threadQuery.data;
+
+  useEffect(() => {
+    if (activeTicket && threadQuery.data?.data) {
+      setActiveTicket(threadQuery.data.data);
+    }
+  }, [threadQuery.data, activeTicket?.id]);
 
   useEffect(() => {
     setPage(1);
   }, [businessFilter, statusFilter, categoryFilter, priorityFilter, search]);
 
-  const handleStatusChange = async (ticket: SupportTicket, newStatus: string) => {
-    const res = await fetch("/api/bizpos/support-tickets", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticketId: ticket.id, status: newStatus }),
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
+  const statusMutation = useMutation({
+    mutationFn: ({ ticket, newStatus }: { ticket: SupportTicket; newStatus: string }) =>
+      apiJson("/api/bizpos/support-tickets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticketId: ticket.id, status: newStatus }),
+      }),
+    onSuccess: (_data, { ticket, newStatus }) => {
       toast.success(`Ticket ${ticket.ticket_no || ticket.id} marked ${newStatus}`);
-      loadTickets();
       if (activeTicket && activeTicket.id === ticket.id) {
         setActiveTicket({ ...activeTicket, status: newStatus });
       }
-    } else {
-      toast.error(json.message || "Failed to update status");
-    }
-  };
+      void queryClient.invalidateQueries({ queryKey: ["bizpos", "tickets"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.ticketDetail(ticket.id) });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    },
+  });
 
-  const handlePriorityChange = async (ticket: SupportTicket, newPriority: string) => {
-    const res = await fetch(`/api/bizpos/support-tickets/${encodeURIComponent(String(ticket.id))}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ priority: newPriority }),
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
+  const priorityMutation = useMutation({
+    mutationFn: ({ ticket, newPriority }: { ticket: SupportTicket; newPriority: string }) =>
+      apiJson(`/api/bizpos/support-tickets/${encodeURIComponent(String(ticket.id))}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ priority: newPriority }),
+      }),
+    onSuccess: (_data, { ticket, newPriority }) => {
       toast.success(`Priority updated to ${newPriority}`);
-      loadTickets();
       if (activeTicket && activeTicket.id === ticket.id) {
         setActiveTicket({ ...activeTicket, priority: newPriority });
       }
-    } else {
-      toast.error(json.message || "Failed to update priority");
-    }
+      void queryClient.invalidateQueries({ queryKey: ["bizpos", "tickets"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.ticketDetail(ticket.id) });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update priority");
+    },
+  });
+
+  const replyMutation = useMutation({
+    mutationFn: ({ ticketId, message }: { ticketId: number | string; message: string }) =>
+      apiJson(`/api/bizpos/support-tickets/${encodeURIComponent(String(ticketId))}/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      }),
+    onSuccess: (_data, { ticketId }) => {
+      toast.success("Reply sent");
+      setReplyText("");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.ticketDetail(ticketId) });
+      void queryClient.invalidateQueries({ queryKey: ["bizpos", "tickets"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to send reply");
+    },
+  });
+
+  const sendingReply = replyMutation.isPending;
+
+  const handleStatusChange = (ticket: SupportTicket, newStatus: string) => {
+    statusMutation.mutate({ ticket, newStatus });
   };
 
-  const openThread = async (ticket: SupportTicket) => {
+  const handlePriorityChange = (ticket: SupportTicket, newPriority: string) => {
+    priorityMutation.mutate({ ticket, newPriority });
+  };
+
+  const openThread = (ticket: SupportTicket) => {
     setActiveTicket(ticket);
-    setLoadingThread(true);
-    try {
-      const res = await fetch(`/api/bizpos/support-tickets/${encodeURIComponent(String(ticket.id))}`);
-      const json = await res.json();
-      if (res.ok && json.success && json.data) {
-        setActiveTicket(json.data);
-      }
-    } finally {
-      setLoadingThread(false);
-    }
   };
 
-  const handleSendReply = async (e: React.FormEvent) => {
+  const handleSendReply = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeTicket || !replyText.trim()) return;
-    setSendingReply(true);
-    try {
-      const res = await fetch(
-        `/api/bizpos/support-tickets/${encodeURIComponent(String(activeTicket.id))}/replies`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: replyText.trim() }),
-        }
-      );
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success("Reply sent");
-        setReplyText("");
-        openThread(activeTicket);
-        loadTickets();
-      } else {
-        toast.error(json.message || "Failed to send reply");
-      }
-    } finally {
-      setSendingReply(false);
-    }
+    replyMutation.mutate({ ticketId: activeTicket.id, message: replyText.trim() });
   };
 
   const kpiCards = [
@@ -320,7 +328,7 @@ export default function BizPosSupportTicketsPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={loadTickets}
+          onClick={() => void ticketsQuery.refetch()}
           className="h-9 text-xs cursor-pointer self-start sm:self-auto"
         >
           <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh Tickets

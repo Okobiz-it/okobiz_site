@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { useRouter } from "next/navigation";
 import {
   UserPlus,
@@ -50,16 +52,12 @@ function generateStrongPassword(length = 12): string {
 
 export default function BizPharmaCreateStaffPage() {
   const router = useRouter();
-  const [roles, setRoles] = useState<PlatformRoleItem[]>([]);
-  const [availablePermissions, setAvailablePermissions] = useState<AvailablePermissionItem[]>([]);
-  const [loadingMeta, setLoadingMeta] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [accessMode, setAccessMode] = useState<"custom" | "role">("custom");
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -70,36 +68,28 @@ export default function BizPharmaCreateStaffPage() {
     password: "",
   });
 
-  const loadMeta = useCallback(async () => {
-    setLoadingMeta(true);
-    setApiError(null);
-    try {
-      const res = await fetch("/api/bizpharma/staff/permissions");
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setApiError(json.message || "Failed to load BizPharma roles and permissions");
-      } else {
-        const data = json.data || {};
-        const roleList: PlatformRoleItem[] = Array.isArray(data.roles) ? data.roles : [];
-        const permList: AvailablePermissionItem[] = Array.isArray(data.availablePermissions)
-          ? data.availablePermissions
-          : [];
-        setRoles(roleList);
-        setAvailablePermissions(permList);
-        if (roleList.length > 0 && !selectedRoleId) {
-          setSelectedRoleId(roleList[0].id);
-        }
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoadingMeta(false);
-    }
-  }, [selectedRoleId]);
+  const permissionsQuery = useQuery({
+    queryKey: queryKeys.bizpharma.permissions(),
+    queryFn: () =>
+      apiJson<{
+        success: boolean;
+        data?: { roles?: PlatformRoleItem[]; availablePermissions?: AvailablePermissionItem[] };
+      }>("/api/bizpharma/staff/permissions"),
+  });
+
+  const roles = permissionsQuery.data?.data?.roles ?? [];
+  const availablePermissions = permissionsQuery.data?.data?.availablePermissions ?? [];
+  const loadingMeta = permissionsQuery.isLoading || (permissionsQuery.isFetching && !permissionsQuery.data);
+  const apiError = permissionsQuery.error instanceof Error ? permissionsQuery.error.message : null;
+  const loadMeta = () => {
+    void permissionsQuery.refetch();
+  };
 
   useEffect(() => {
-    loadMeta();
-  }, [loadMeta]);
+    if (roles.length > 0 && !selectedRoleId) {
+      setSelectedRoleId(roles[0].id);
+    }
+  }, [roles, selectedRoleId]);
 
   const groupedPermissions = useMemo(() => {
     const groups = new Map<string, AvailablePermissionItem[]>();
@@ -149,7 +139,26 @@ export default function BizPharmaCreateStaffPage() {
     if (roles.length > 0) setSelectedRoleId(roles[0].id);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const createStaffMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiJson("/api/bizpharma/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      toast.success(`BizPharma staff member "${form.name.trim()}" created successfully`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.staffs() });
+      router.push("/dashboard/bizpharma/staffs");
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to create BizPharma staff member");
+    },
+  });
+
+  const submitting = createStaffMutation.isPending;
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || form.name.trim().length < 2) {
       toast.error("Full name must be at least 2 characters.");
@@ -181,47 +190,28 @@ export default function BizPharmaCreateStaffPage() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const payload: Record<string, unknown> = {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        password: form.password,
-      };
-      if (form.username.trim()) {
-        payload.username = form.username.trim();
-      }
-      if (form.roleTitle.trim()) {
-        payload.role = form.roleTitle.trim();
-      }
-
-      if (accessMode === "custom") {
-        payload.role_id = null;
-        payload.custom_modules = selectedPermissions;
-        payload.permissions = selectedPermissions;
-      } else {
-        payload.role_id = selectedRoleId;
-      }
-
-      const res = await fetch("/api/bizpharma/staff", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to create BizPharma staff member");
-        return;
-      }
-
-      toast.success(`BizPharma staff member "${form.name.trim()}" created successfully`);
-      router.push("/dashboard/bizpharma/staffs");
-    } catch {
-      toast.error("Network error while creating staff member");
-    } finally {
-      setSubmitting(false);
+    const payload: Record<string, unknown> = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      password: form.password,
+    };
+    if (form.username.trim()) {
+      payload.username = form.username.trim();
     }
+    if (form.roleTitle.trim()) {
+      payload.role = form.roleTitle.trim();
+    }
+
+    if (accessMode === "custom") {
+      payload.role_id = null;
+      payload.custom_modules = selectedPermissions;
+      payload.permissions = selectedPermissions;
+    } else {
+      payload.role_id = selectedRoleId;
+    }
+
+    createStaffMutation.mutate(payload);
   };
 
   return (

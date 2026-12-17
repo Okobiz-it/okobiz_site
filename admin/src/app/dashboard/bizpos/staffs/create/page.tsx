@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { useRouter } from "next/navigation";
 import {
   UserPlus,
@@ -58,17 +60,12 @@ function generateStrongPassword(length = 12): string {
 
 export default function BizPosCreateStaffPage() {
   const router = useRouter();
-  const [roles, setRoles] = useState<RoleItem[]>([]);
-  const [permissions, setPermissions] = useState<PermissionItem[]>([]);
-  const [modules, setModules] = useState<ModuleItem[]>([]);
-  const [loadingMeta, setLoadingMeta] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [accessMode, setAccessMode] = useState<"custom" | "role">("custom");
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [selectedModuleCodes, setSelectedModuleCodes] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -77,36 +74,29 @@ export default function BizPosCreateStaffPage() {
     password: "",
   });
 
-  const loadRolesAndModules = useCallback(async () => {
-    setLoadingMeta(true);
-    setApiError(null);
-    try {
-      const res = await fetch("/api/bizpos/roles");
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setApiError(json.message || "Failed to load roles and modules");
-      } else {
-        const data = json.data || {};
-        const roleList: RoleItem[] = Array.isArray(data.roles) ? data.roles : [];
-        const permList: PermissionItem[] = Array.isArray(data.permissions) ? data.permissions : [];
-        const modList: ModuleItem[] = Array.isArray(data.modules) ? data.modules : [];
-        setRoles(roleList);
-        setPermissions(permList);
-        setModules(modList);
-        if (roleList.length > 0 && !selectedRoleId) {
-          setSelectedRoleId(String(roleList[0].id));
-        }
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoadingMeta(false);
-    }
-  }, [selectedRoleId]);
+  const rolesQuery = useQuery({
+    queryKey: queryKeys.bizpos.roles(),
+    queryFn: () =>
+      apiJson<{
+        success: boolean;
+        data?: { roles?: RoleItem[]; permissions?: PermissionItem[]; modules?: ModuleItem[] };
+      }>("/api/bizpos/roles"),
+  });
+
+  const roles = rolesQuery.data?.data?.roles ?? [];
+  const permissions = rolesQuery.data?.data?.permissions ?? [];
+  const modules = rolesQuery.data?.data?.modules ?? [];
+  const loadingMeta = rolesQuery.isLoading || (rolesQuery.isFetching && !rolesQuery.data);
+  const apiError = rolesQuery.error instanceof Error ? rolesQuery.error.message : null;
+  const loadRolesAndModules = () => {
+    void rolesQuery.refetch();
+  };
 
   useEffect(() => {
-    loadRolesAndModules();
-  }, [loadRolesAndModules]);
+    if (roles.length > 0 && !selectedRoleId) {
+      setSelectedRoleId(String(roles[0].id));
+    }
+  }, [roles, selectedRoleId]);
 
   const toggleModule = (code: string) => {
     setSelectedModuleCodes((prev) =>
@@ -127,7 +117,65 @@ export default function BizPosCreateStaffPage() {
     [roles, selectedRoleId]
   );
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const createStaffMutation = useMutation({
+    mutationFn: async () => {
+      let roleIdToUse = Number(selectedRoleId);
+
+      // If Custom Permissions mode, create a dedicated role via POST /api/bizpos/roles first
+      if (accessMode === "custom") {
+        const permIds = selectedModuleCodes
+          .map((code) => permissions.find((p) => p.code === code)?.id)
+          .filter((id): id is number => typeof id === "number");
+
+        if (permIds.length === 0) {
+          throw new Error("Could not map selected modules to permission IDs");
+        }
+
+        const roleJson = await apiJson<{ success: boolean; data?: { id?: number; role?: { id?: number } } }>(
+          "/api/bizpos/roles",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: `${form.name.trim()} (${Date.now().toString().slice(-4)})`,
+              description: `Custom access for ${form.email.trim()}`,
+              permission_ids: permIds,
+            }),
+          }
+        );
+        const createdRoleId = Number(roleJson.data?.id || roleJson.data?.role?.id);
+        if (!createdRoleId) {
+          throw new Error("Role created but role_id was not returned");
+        }
+        roleIdToUse = createdRoleId;
+      }
+
+      return apiJson("/api/bizpos/staffs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+          password: form.password.trim(),
+          role_id: roleIdToUse,
+        }),
+      });
+    },
+    onSuccess: () => {
+      toast.success(`Staff member "${form.name.trim()}" created successfully`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.staffs() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.roles() });
+      router.push("/dashboard/bizpos/staffs");
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to create staff member");
+    },
+  });
+
+  const submitting = createStaffMutation.isPending;
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.email.trim() || !form.phone.trim() || !form.password.trim()) {
       toast.error("Please fill in Name, Email, Phone, and Password");
@@ -144,68 +192,7 @@ export default function BizPosCreateStaffPage() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      let roleIdToUse = Number(selectedRoleId);
-
-      // If Custom Permissions mode, create a dedicated role via POST /api/bizpos/roles first
-      if (accessMode === "custom") {
-        const permIds = selectedModuleCodes
-          .map((code) => permissions.find((p) => p.code === code)?.id)
-          .filter((id): id is number => typeof id === "number");
-
-        if (permIds.length === 0) {
-          toast.error("Could not map selected modules to permission IDs");
-          setSubmitting(false);
-          return;
-        }
-
-        const roleRes = await fetch("/api/bizpos/roles", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: `${form.name.trim()} (${Date.now().toString().slice(-4)})`,
-            description: `Custom access for ${form.email.trim()}`,
-            permission_ids: permIds,
-          }),
-        });
-        const roleJson = await roleRes.json();
-        if (!roleRes.ok || !roleJson.success) {
-          toast.error(roleJson.message || "Failed to create custom permission role");
-          setSubmitting(false);
-          return;
-        }
-        const createdRoleId = Number(roleJson.data?.id || roleJson.data?.role?.id);
-        if (!createdRoleId) {
-          toast.error("Role created but role_id was not returned");
-          setSubmitting(false);
-          return;
-        }
-        roleIdToUse = createdRoleId;
-      }
-
-      const staffRes = await fetch("/api/bizpos/staffs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          password: form.password.trim(),
-          role_id: roleIdToUse,
-        }),
-      });
-      const staffJson = await staffRes.json();
-
-      if (staffRes.ok && staffJson.success) {
-        toast.success(`Staff member "${form.name.trim()}" created successfully`);
-        router.push("/dashboard/bizpos/staffs");
-      } else {
-        toast.error(staffJson.message || "Failed to create staff member");
-      }
-    } finally {
-      setSubmitting(false);
-    }
+    createStaffMutation.mutate();
   };
 
   return (

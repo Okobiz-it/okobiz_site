@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   MessageSquare,
   RefreshCw,
@@ -58,152 +60,119 @@ const QUICK_REPLIES = [
 ];
 
 export default function BizPharmaLiveChatPage() {
-  const [sessions, setSessions] = useState<LiveChatSession[]>([]);
-  const [metrics, setMetrics] = useState<{
-    totalChats?: number;
-    waitingChats?: number;
-    unreadTotal?: number;
-  }>({});
-  const [loadingList, setLoadingList] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
-
+  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [search, setSearch] = useState("");
 
   const [selectedId, setSelectedId] = useState<number | string | null>(null);
-  const selectedIdRef = useRef<number | string | null>(null);
-  selectedIdRef.current = selectedId;
-
-  const [activeSession, setActiveSession] = useState<LiveChatSession | null>(null);
-  const [activeMessages, setActiveMessages] = useState<LiveChatMessage[]>([]);
-  const [loadingThread, setLoadingThread] = useState(false);
   const [replyInput, setReplyInput] = useState("");
-  const [sending, setSending] = useState(false);
-
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
-  const loadSessions = useCallback(
-    async (silent = false) => {
-      if (!silent) setLoadingList(true);
-      try {
-        const params = new URLSearchParams();
-        if (statusFilter !== "ALL") params.set("status", statusFilter);
-        if (departmentFilter !== "ALL") params.set("department", departmentFilter);
-        if (search.trim()) params.set("search", search.trim());
-
-        const res = await fetch(`/api/bizpharma/live-chat/sessions?${params.toString()}`);
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-          setApiError(json.message || "Failed to load BizPharma live chat sessions");
-          if (!silent) setSessions([]);
-        } else {
-          setApiError(null);
-          const list: LiveChatSession[] = Array.isArray(json.data?.sessions)
-            ? json.data.sessions
-            : [];
-          setSessions(list);
-          if (json.data?.metrics) setMetrics(json.data.metrics);
-
-          if (selectedIdRef.current === null && list.length > 0) {
-            setSelectedId(list[0].id);
-          }
-        }
-      } catch (err) {
-        setApiError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        if (!silent) setLoadingList(false);
-      }
-    },
+  const filterParams = useMemo(
+    () => ({ statusFilter, departmentFilter, search: search.trim() }),
     [statusFilter, departmentFilter, search]
   );
 
-  const loadSessionDetail = useCallback(
-    async (id: number | string, silent = false) => {
-      if (!silent) setLoadingThread(true);
-      try {
-        const res = await fetch(`/api/bizpharma/live-chat/sessions/${encodeURIComponent(String(id))}`);
-        const json = await res.json();
-        if (res.ok && json.success && json.data) {
-          setActiveSession(json.data.session || json.data);
-          setActiveMessages(Array.isArray(json.data.messages) ? json.data.messages : []);
-          if (!silent) loadSessions(true);
-        }
-      } finally {
-        if (!silent) setLoadingThread(false);
-      }
+  const sessionsQuery = useQuery({
+    queryKey: queryKeys.bizpharma.chatSessions(filterParams),
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (departmentFilter !== "ALL") params.set("department", departmentFilter);
+      if (search.trim()) params.set("search", search.trim());
+      return apiJson<{
+        success: boolean;
+        data?: {
+          sessions?: LiveChatSession[];
+          metrics?: { totalChats?: number; waitingChats?: number; unreadTotal?: number };
+        };
+      }>(`/api/bizpharma/live-chat/sessions?${params.toString()}`);
     },
-    [loadSessions]
-  );
+    refetchInterval: 10000,
+    placeholderData: keepPreviousData,
+  });
+
+  const sessions = sessionsQuery.data?.data?.sessions ?? [];
+  const metrics = sessionsQuery.data?.data?.metrics ?? {};
+  const loadingList = sessionsQuery.isLoading || (sessionsQuery.isFetching && !sessionsQuery.data);
+  const apiError = sessionsQuery.error instanceof Error ? sessionsQuery.error.message : null;
 
   useEffect(() => {
-    loadSessions(false);
-  }, [loadSessions]);
-
-  useEffect(() => {
-    if (selectedId !== null) {
-      loadSessionDetail(selectedId, false);
+    if (selectedId === null && sessions.length > 0) {
+      setSelectedId(sessions[0].id);
     }
-  }, [selectedId, loadSessionDetail]);
+  }, [selectedId, sessions]);
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      loadSessions(true);
-      if (selectedIdRef.current !== null) {
-        loadSessionDetail(selectedIdRef.current, true);
-      }
-    }, 8000);
-    return () => clearInterval(timer);
-  }, [loadSessions, loadSessionDetail]);
+  const threadQuery = useQuery({
+    queryKey: queryKeys.bizpharma.chatThread(selectedId ?? ""),
+    queryFn: () =>
+      apiJson<{
+        success: boolean;
+        data?: { session?: LiveChatSession; messages?: LiveChatMessage[] } & LiveChatSession;
+      }>(`/api/bizpharma/live-chat/sessions/${encodeURIComponent(String(selectedId!))}`),
+    enabled: selectedId !== null,
+    refetchInterval: 8000,
+  });
+
+  const activeSession: LiveChatSession | null =
+    threadQuery.data?.data?.session ??
+    (threadQuery.data?.data?.id ? (threadQuery.data.data as LiveChatSession) : null);
+  const activeMessages = threadQuery.data?.data?.messages ?? [];
+  const loadingThread = threadQuery.isFetching && !threadQuery.data;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeMessages.length]);
 
-  const handleSendMessage = async (e: React.FormEvent) => {
+  const sendMessageMutation = useMutation({
+    mutationFn: ({ sessionId, message }: { sessionId: number | string; message: string }) =>
+      apiJson(`/api/bizpharma/live-chat/sessions/${encodeURIComponent(String(sessionId))}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      }),
+    onSuccess: (_data, { sessionId }) => {
+      setReplyInput("");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.chatThread(sessionId) });
+      void queryClient.invalidateQueries({ queryKey: ["bizpharma", "live-chat", "sessions"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to send reply");
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ sessionId, status }: { sessionId: number | string; status: string }) =>
+      apiJson<{ success: boolean; message?: string }>(
+        `/api/bizpharma/live-chat/sessions/${encodeURIComponent(String(sessionId))}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        }
+      ),
+    onSuccess: (json, { sessionId, status }) => {
+      toast.success(json.message || `Status updated to ${status}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.chatThread(sessionId) });
+      void queryClient.invalidateQueries({ queryKey: ["bizpharma", "live-chat", "sessions"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    },
+  });
+
+  const sending = sendMessageMutation.isPending;
+
+  const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeSession || !replyInput.trim()) return;
-    setSending(true);
-    try {
-      const res = await fetch(
-        `/api/bizpharma/live-chat/sessions/${encodeURIComponent(String(activeSession.id))}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: replyInput.trim() }),
-        }
-      );
-      const json = await res.json();
-      if (res.ok && json.success) {
-        setReplyInput("");
-        await loadSessionDetail(activeSession.id, true);
-        loadSessions(true);
-      } else {
-        toast.error(json.message || "Failed to send reply");
-      }
-    } finally {
-      setSending(false);
-    }
+    sendMessageMutation.mutate({ sessionId: activeSession.id, message: replyInput.trim() });
   };
 
-  const handleStatusChange = async (newStatus: string) => {
+  const handleStatusChange = (newStatus: string) => {
     if (!activeSession) return;
-    const res = await fetch(
-      `/api/bizpharma/live-chat/sessions/${encodeURIComponent(String(activeSession.id))}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      }
-    );
-    const json = await res.json();
-    if (res.ok && json.success) {
-      toast.success(json.message || `Status updated to ${newStatus}`);
-      setActiveSession({ ...activeSession, status: newStatus });
-      loadSessions(true);
-    } else {
-      toast.error(json.message || "Failed to update status");
-    }
+    statusMutation.mutate({ sessionId: activeSession.id, status: newStatus });
   };
 
   const totalChats = metrics.totalChats ?? sessions.length;
@@ -240,8 +209,8 @@ export default function BizPharmaLiveChatPage() {
           variant="outline"
           size="sm"
           onClick={() => {
-            loadSessions(false);
-            if (selectedIdRef.current !== null) loadSessionDetail(selectedIdRef.current, true);
+            void sessionsQuery.refetch();
+            if (selectedId !== null) void threadQuery.refetch();
           }}
           className="h-9 text-xs cursor-pointer self-start sm:self-auto"
         >

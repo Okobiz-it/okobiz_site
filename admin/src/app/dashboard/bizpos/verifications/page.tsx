@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   ShieldCheck,
   Search,
@@ -27,10 +29,7 @@ import BizPosVerificationTable from "./BizPosVerificationTable";
 import BizPosVerificationModals from "./BizPosVerificationModals";
 
 export default function BizPosVerificationsPage() {
-  const [businesses, setBusinesses] = useState<BusinessRecord[]>([]);
-  const [allForCounts, setAllForCounts] = useState<BusinessRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<TabKey>("demo");
   const [statusFilter, setStatusFilter] = useState<string>("PENDING");
@@ -47,24 +46,21 @@ export default function BizPosVerificationsPage() {
   const [customPassword, setCustomPassword] = useState("");
   const [rejectTarget, setRejectTarget] = useState<BusinessRecord | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
-  const [submittingAction, setSubmittingAction] = useState(false);
 
-  const loadTabCounts = useCallback(async () => {
-    try {
-      const res = await fetch("/api/bizpos/verifications?status=ALL");
-      const json = await res.json();
-      if (res.ok && json.success && Array.isArray(json.data)) {
-        setAllForCounts(json.data);
-      }
-    } catch {
-      // ignore count refresh error
-    }
-  }, []);
+  const filterParams = useMemo(
+    () => ({ activeTab, statusFilter, search: search.trim(), datePreset, customStart, customEnd }),
+    [activeTab, statusFilter, search, datePreset, customStart, customEnd]
+  );
 
-  const loadVerifications = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
+  const countsQuery = useQuery({
+    queryKey: queryKeys.bizpos.verificationsCounts(),
+    queryFn: () =>
+      apiJson<{ success: boolean; data?: BusinessRecord[] }>("/api/bizpos/verifications?status=ALL"),
+  });
+
+  const verificationsQuery = useQuery({
+    queryKey: queryKeys.bizpos.verifications(filterParams),
+    queryFn: async () => {
       const params = new URLSearchParams();
       params.set("status", activeTab === "all" ? "ALL" : statusFilter);
       if (activeTab === "demo") {
@@ -83,29 +79,24 @@ export default function BizPosVerificationsPage() {
         if (range.end) params.set("end_date", range.end);
       }
 
-      const res = await fetch(`/api/bizpos/verifications?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setApiError(json.message || "Failed to load verifications from BizPos backend");
-        setBusinesses([]);
-      } else {
-        const list = Array.isArray(json.data) ? json.data : [];
-        setBusinesses(list);
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error contacting BizPos proxy");
-    } finally {
-      setLoading(false);
-    }
-  }, [activeTab, statusFilter, search, datePreset, customStart, customEnd]);
+      return apiJson<{ success: boolean; data?: BusinessRecord[] }>(
+        `/api/bizpos/verifications?${params.toString()}`
+      );
+    },
+    placeholderData: keepPreviousData,
+  });
 
-  useEffect(() => {
-    loadVerifications();
-  }, [loadVerifications]);
+  const allForCounts = countsQuery.data?.data ?? [];
+  const businesses = verificationsQuery.data?.data ?? [];
+  const loading = verificationsQuery.isLoading || (verificationsQuery.isFetching && !verificationsQuery.data);
+  const apiError = verificationsQuery.error instanceof Error ? verificationsQuery.error.message : null;
 
-  useEffect(() => {
-    loadTabCounts();
-  }, [loadTabCounts]);
+  const loadVerifications = () => {
+    void verificationsQuery.refetch();
+  };
+  const loadTabCounts = () => {
+    void countsQuery.refetch();
+  };
 
   const tabCounts = useMemo(() => {
     const pendingDemo = allForCounts.filter(
@@ -157,58 +148,62 @@ export default function BizPosVerificationsPage() {
     }
   };
 
-  const handleApprove = async (biz: BusinessRecord) => {
-    if (!window.confirm(`Approve "${biz.name || biz.id}" and activate subscription?`)) return;
-    setSubmittingAction(true);
-    try {
-      const res = await fetch("/api/bizpos/verifications", {
+  const actionMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiJson("/api/bizpos/verifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          businessId: biz.id,
-          action: "APPROVE",
-          trialDays: biz.plan?.trial_days || 14,
-        }),
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["bizpos", "verifications"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number | string) =>
+      apiJson(`/api/bizpos/verifications?id=${encodeURIComponent(String(id))}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      toast.success("Business registration deleted permanently");
+      void queryClient.invalidateQueries({ queryKey: ["bizpos", "verifications"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to delete business");
+    },
+  });
+
+  const submittingAction = actionMutation.isPending || deleteMutation.isPending;
+
+  const handleApprove = async (biz: BusinessRecord) => {
+    if (!window.confirm(`Approve "${biz.name || biz.id}" and activate subscription?`)) return;
+    try {
+      await actionMutation.mutateAsync({
+        businessId: biz.id,
+        action: "APPROVE",
+        trialDays: biz.plan?.trial_days || 14,
       });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success(`Approved ${biz.name || "business"} & sent activation email`);
-        loadVerifications();
-        loadTabCounts();
-      } else {
-        toast.error(json.message || "Failed to approve business");
-      }
-    } finally {
-      setSubmittingAction(false);
+      toast.success(`Approved ${biz.name || "business"} & sent activation email`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve business");
     }
   };
 
   const handleRejectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectTarget) return;
-    setSubmittingAction(true);
     try {
-      const res = await fetch("/api/bizpos/verifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          businessId: rejectTarget.id,
-          action: "REJECT",
-          rejectionReason: rejectionReason.trim() || "Verification requirements not met",
-        }),
+      await actionMutation.mutateAsync({
+        businessId: rejectTarget.id,
+        action: "REJECT",
+        rejectionReason: rejectionReason.trim() || "Verification requirements not met",
       });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success(`Rejected ${rejectTarget.name || "business"}`);
-        setRejectTarget(null);
-        setRejectionReason("");
-        loadVerifications();
-        loadTabCounts();
-      } else {
-        toast.error(json.message || "Failed to reject business");
-      }
-    } finally {
-      setSubmittingAction(false);
+      toast.success(`Rejected ${rejectTarget.name || "business"}`);
+      setRejectTarget(null);
+      setRejectionReason("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to reject business");
     }
   };
 
@@ -218,32 +213,21 @@ export default function BizPosVerificationsPage() {
       toast.error("Please enter or generate a password");
       return;
     }
-    setSubmittingAction(true);
     try {
-      const res = await fetch("/api/bizpos/verifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          businessId: passwordTarget.id,
-          action: "SET_PASSWORD",
-          password: customPassword.trim(),
-        }),
+      await actionMutation.mutateAsync({
+        businessId: passwordTarget.id,
+        action: "SET_PASSWORD",
+        password: customPassword.trim(),
       });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success(`Password updated for ${passwordTarget.name || "business"}`);
-        setPasswordTarget(null);
-        setCustomPassword("");
-        loadVerifications();
-      } else {
-        toast.error(json.message || "Failed to set password");
-      }
-    } finally {
-      setSubmittingAction(false);
+      toast.success(`Password updated for ${passwordTarget.name || "business"}`);
+      setPasswordTarget(null);
+      setCustomPassword("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to set password");
     }
   };
 
-  const handleDelete = async (biz: BusinessRecord) => {
+  const handleDelete = (biz: BusinessRecord) => {
     if (
       !window.confirm(
         `Permanently delete "${biz.name || biz.id}" and all related data? This cannot be undone.`
@@ -251,17 +235,7 @@ export default function BizPosVerificationsPage() {
     ) {
       return;
     }
-    const res = await fetch(`/api/bizpos/verifications?id=${encodeURIComponent(String(biz.id))}`, {
-      method: "DELETE",
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
-      toast.success("Business registration deleted permanently");
-      loadVerifications();
-      loadTabCounts();
-    } else {
-      toast.error(json.message || "Failed to delete business");
-    }
+    deleteMutation.mutate(biz.id);
   };
 
   const getStatusBadge = (status?: string) => {

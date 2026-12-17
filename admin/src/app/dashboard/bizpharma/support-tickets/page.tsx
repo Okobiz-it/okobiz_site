@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Headphones,
   RefreshCw,
@@ -86,19 +88,9 @@ function getStatusClass(status?: string): string {
 }
 
 export default function BizPharmaSupportTicketsPage() {
-  const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [metrics, setMetrics] = useState<{
-    all?: number;
-    pending?: number;
-    checking?: number;
-    working?: number;
-    solved?: number;
-  }>({});
+  const queryClient = useQueryClient();
   const [tenantMap, setTenantMap] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
-
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [tenantFilter, setTenantFilter] = useState("ALL");
@@ -108,52 +100,94 @@ export default function BizPharmaSupportTicketsPage() {
 
   // Thread Modal
   const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
-  const [activeReplies, setActiveReplies] = useState<TicketReply[]>([]);
-  const [loadingThread, setLoadingThread] = useState(false);
   const [replyText, setReplyText] = useState("");
-  const [sendingReply, setSendingReply] = useState(false);
 
-  const loadTickets = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
+  const filterParams = useMemo(
+    () => ({
+      tenantFilter,
+      statusFilter,
+      categoryFilter,
+      priorityFilter,
+      search: search.trim(),
+    }),
+    [tenantFilter, statusFilter, categoryFilter, priorityFilter, search]
+  );
+
+  const ticketsQuery = useQuery({
+    queryKey: queryKeys.bizpharma.tickets(filterParams),
+    queryFn: async () => {
       const params = new URLSearchParams();
       if (tenantFilter !== "ALL") params.set("business_id", tenantFilter);
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (categoryFilter !== "ALL") params.set("category", categoryFilter);
       if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
       if (search.trim()) params.set("search", search.trim());
+      return apiJson<{
+        success: boolean;
+        data?: {
+          tickets?: SupportTicket[];
+          metrics?: { all?: number; pending?: number; checking?: number; working?: number; solved?: number };
+        };
+      }>(`/api/bizpharma/support-tickets?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+  });
 
-      const res = await fetch(`/api/bizpharma/support-tickets?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setApiError(json.message || "Failed to load BizPharma support tickets");
-        setTickets([]);
-      } else {
-        const list: SupportTicket[] = Array.isArray(json.data?.tickets) ? json.data.tickets : [];
-        setTickets(list);
-        if (json.data?.metrics) setMetrics(json.data.metrics);
-
-        setTenantMap((prev) => {
-          const next = { ...prev };
-          for (const t of list) {
-            const bid = t.business_id || t.tenant?.id;
-            const bname = t.tenant?.name;
-            if (bid && bname) next[bid] = bname;
-          }
-          return next;
-        });
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [tenantFilter, statusFilter, categoryFilter, priorityFilter, search]);
+  const tickets = ticketsQuery.data?.data?.tickets ?? [];
+  const metrics = ticketsQuery.data?.data?.metrics ?? {};
+  const loading = ticketsQuery.isLoading || (ticketsQuery.isFetching && !ticketsQuery.data);
+  const apiError = ticketsQuery.error instanceof Error ? ticketsQuery.error.message : null;
 
   useEffect(() => {
-    loadTickets();
-  }, [loadTickets]);
+    if (tickets.length === 0) return;
+    setTenantMap((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const t of tickets) {
+        const bid = t.business_id || t.tenant?.id;
+        const bname = t.tenant?.name;
+        if (bid && bname && next[bid] !== bname) {
+          next[bid] = bname;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [tickets]);
+
+  const threadQuery = useQuery({
+    queryKey: queryKeys.bizpharma.ticketDetail(activeTicket?.id ?? ""),
+    queryFn: () =>
+      apiJson<{
+        success: boolean;
+        data?: {
+          ticket?: SupportTicket;
+          tenant?: SupportTicket["tenant"];
+          creator?: SupportTicket["creator"];
+          replies?: TicketReply[];
+        };
+      }>(`/api/bizpharma/support-tickets/${encodeURIComponent(String(activeTicket!.id))}`),
+    enabled: Boolean(activeTicket?.id),
+  });
+
+  const activeReplies = threadQuery.data?.data?.replies ?? [];
+  const loadingThread = threadQuery.isFetching && !threadQuery.data;
+
+  useEffect(() => {
+    if (activeTicket && threadQuery.data?.data?.ticket) {
+      const tObj = threadQuery.data.data.ticket;
+      setActiveTicket((prev) =>
+        prev && prev.id === activeTicket.id
+          ? {
+              ...prev,
+              ...tObj,
+              tenant: threadQuery.data!.data!.tenant || prev.tenant,
+              creator: threadQuery.data!.data!.creator || prev.creator,
+            }
+          : prev
+      );
+    }
+  }, [threadQuery.data, activeTicket?.id]);
 
   useEffect(() => {
     setPage(1);
@@ -162,69 +196,64 @@ export default function BizPharmaSupportTicketsPage() {
   const pagination = useMemo(() => paginateList(tickets, page, 20), [tickets, page]);
   const tenantEntries = useMemo(() => Object.entries(tenantMap), [tenantMap]);
 
-  const handleStatusChange = async (ticket: SupportTicket, newStatus: string) => {
-    const res = await fetch(`/api/bizpharma/support-tickets/${encodeURIComponent(String(ticket.id))}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus }),
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
+  const statusMutation = useMutation({
+    mutationFn: ({ ticket, newStatus }: { ticket: SupportTicket; newStatus: string }) =>
+      apiJson<{ success: boolean; message?: string }>(
+        `/api/bizpharma/support-tickets/${encodeURIComponent(String(ticket.id))}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus }),
+        }
+      ),
+    onSuccess: (json, { ticket, newStatus }) => {
       toast.success(json.message || `Ticket ${ticket.ticket_no || ticket.id} marked ${newStatus}`);
-      loadTickets();
       if (activeTicket && activeTicket.id === ticket.id) {
         setActiveTicket({ ...activeTicket, status: newStatus });
       }
-    } else {
-      toast.error(json.message || "Failed to update status");
-    }
-  };
+      void queryClient.invalidateQueries({ queryKey: ["bizpharma", "tickets"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.ticketDetail(ticket.id) });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    },
+  });
 
-  const openThread = async (ticket: SupportTicket) => {
-    setActiveTicket(ticket);
-    setLoadingThread(true);
-    try {
-      const res = await fetch(`/api/bizpharma/support-tickets/${encodeURIComponent(String(ticket.id))}`);
-      const json = await res.json();
-      if (res.ok && json.success && json.data) {
-        const tObj = json.data.ticket || ticket;
-        setActiveTicket({
-          ...tObj,
-          tenant: json.data.tenant || ticket.tenant,
-          creator: json.data.creator || ticket.creator,
-        });
-        setActiveReplies(Array.isArray(json.data.replies) ? json.data.replies : []);
-      }
-    } finally {
-      setLoadingThread(false);
-    }
-  };
-
-  const handleSendReply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeTicket || !replyText.trim()) return;
-    setSendingReply(true);
-    try {
-      const res = await fetch(
-        `/api/bizpharma/support-tickets/${encodeURIComponent(String(activeTicket.id))}/replies`,
+  const replyMutation = useMutation({
+    mutationFn: ({ ticketId, message }: { ticketId: number | string; message: string }) =>
+      apiJson<{ success: boolean; message?: string }>(
+        `/api/bizpharma/support-tickets/${encodeURIComponent(String(ticketId))}/replies`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: replyText.trim(), attachments: [] }),
+          body: JSON.stringify({ message, attachments: [] }),
         }
-      );
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success(json.message || "Reply sent");
-        setReplyText("");
-        openThread(activeTicket);
-        loadTickets();
-      } else {
-        toast.error(json.message || "Failed to send reply");
-      }
-    } finally {
-      setSendingReply(false);
-    }
+      ),
+    onSuccess: (json, { ticketId }) => {
+      toast.success(json.message || "Reply sent");
+      setReplyText("");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.ticketDetail(ticketId) });
+      void queryClient.invalidateQueries({ queryKey: ["bizpharma", "tickets"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to send reply");
+    },
+  });
+
+  const sendingReply = replyMutation.isPending;
+
+  const handleStatusChange = (ticket: SupportTicket, newStatus: string) => {
+    statusMutation.mutate({ ticket, newStatus });
+  };
+
+  const openThread = (ticket: SupportTicket) => {
+    setActiveTicket(ticket);
+  };
+
+  const handleSendReply = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTicket || !replyText.trim()) return;
+    replyMutation.mutate({ ticketId: activeTicket.id, message: replyText.trim() });
   };
 
   const kpiCards = [
@@ -293,7 +322,7 @@ export default function BizPharmaSupportTicketsPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={loadTickets}
+          onClick={() => void ticketsQuery.refetch()}
           className="h-9 text-xs cursor-pointer self-start sm:self-auto"
         >
           <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh Tickets

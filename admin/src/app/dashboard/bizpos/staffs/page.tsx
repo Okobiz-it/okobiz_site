@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Users,
   UserPlus,
@@ -73,12 +75,7 @@ function generateStrongPassword(length = 12): string {
 }
 
 export default function BizPosStaffListPage() {
-  const [staffs, setStaffs] = useState<StaffRecord[]>([]);
-  const [roles, setRoles] = useState<RoleItem[]>([]);
-  const [permissions, setPermissions] = useState<PermissionItem[]>([]);
-  const [modules, setModules] = useState<ModuleItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -88,7 +85,6 @@ export default function BizPosStaffListPage() {
   // Permissions Modal (View & Update)
   const [permTarget, setPermTarget] = useState<StaffRecord | null>(null);
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
-  const [savingPerms, setSavingPerms] = useState(false);
 
   // Edit Staff Modal (includes optional password update)
   const [editTarget, setEditTarget] = useState<StaffRecord | null>(null);
@@ -100,40 +96,32 @@ export default function BizPosStaffListPage() {
     is_active: true,
   });
   const [showEditPassword, setShowEditPassword] = useState(false);
-  const [savingEdit, setSavingEdit] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
-      const [sRes, rRes] = await Promise.all([
-        fetch("/api/bizpos/staffs"),
-        fetch("/api/bizpos/roles"),
-      ]);
-      const [sJson, rJson] = await Promise.all([sRes.json(), rRes.json()]);
+  const staffsQuery = useQuery({
+    queryKey: queryKeys.bizpos.staffs(),
+    queryFn: () => apiJson<{ success: boolean; data?: StaffRecord[] }>("/api/bizpos/staffs"),
+  });
 
-      if (!sRes.ok || !sJson.success) {
-        setApiError(sJson.message || "Failed to load staff list");
-        setStaffs([]);
-      } else {
-        setStaffs(Array.isArray(sJson.data) ? sJson.data : []);
-      }
+  const rolesQuery = useQuery({
+    queryKey: queryKeys.bizpos.roles(),
+    queryFn: () =>
+      apiJson<{
+        success: boolean;
+        data?: { roles?: RoleItem[]; permissions?: PermissionItem[]; modules?: ModuleItem[] };
+      }>("/api/bizpos/roles"),
+  });
 
-      if (rRes.ok && rJson.success && rJson.data) {
-        setRoles(Array.isArray(rJson.data.roles) ? rJson.data.roles : []);
-        setPermissions(Array.isArray(rJson.data.permissions) ? rJson.data.permissions : []);
-        setModules(Array.isArray(rJson.data.modules) ? rJson.data.modules : []);
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const staffs = staffsQuery.data?.data ?? [];
+  const roles = rolesQuery.data?.data?.roles ?? [];
+  const permissions = rolesQuery.data?.data?.permissions ?? [];
+  const modules = rolesQuery.data?.data?.modules ?? [];
+  const loading = staffsQuery.isLoading || (staffsQuery.isFetching && !staffsQuery.data);
+  const apiError = staffsQuery.error instanceof Error ? staffsQuery.error.message : null;
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const loadData = () => {
+    void staffsQuery.refetch();
+    void rolesQuery.refetch();
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -170,47 +158,30 @@ export default function BizPosStaffListPage() {
     );
   };
 
-  const handleSavePermissions = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!permTarget) return;
-    if (selectedCodes.length === 0) {
-      toast.error("Select at least one permission module");
-      return;
-    }
+  const savePermsMutation = useMutation({
+    mutationFn: async () => {
+      if (!permTarget) throw new Error("No staff selected");
+      const permIds = selectedCodes
+        .map((code) => permissions.find((p) => p.code === code)?.id)
+        .filter((id): id is number => typeof id === "number");
+      if (permIds.length === 0) throw new Error("Could not map selected modules to permission IDs");
 
-    const permIds = selectedCodes
-      .map((code) => permissions.find((p) => p.code === code)?.id)
-      .filter((id): id is number => typeof id === "number");
-
-    if (permIds.length === 0) {
-      toast.error("Could not map selected modules to permission IDs");
-      return;
-    }
-
-    setSavingPerms(true);
-    try {
-      const roleRes = await fetch("/api/bizpos/roles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: `${permTarget.name} (${Date.now().toString().slice(-4)})`,
-          description: `Custom permissions for ${permTarget.email}`,
-          permission_ids: permIds,
-        }),
-      });
-      const roleJson = await roleRes.json();
-      if (!roleRes.ok || !roleJson.success) {
-        toast.error(roleJson.message || "Failed to create updated permission role");
-        return;
-      }
-
+      const roleJson = await apiJson<{ success: boolean; data?: { id?: number; role?: { id?: number } } }>(
+        "/api/bizpos/roles",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: `${permTarget.name} (${Date.now().toString().slice(-4)})`,
+            description: `Custom permissions for ${permTarget.email}`,
+            permission_ids: permIds,
+          }),
+        }
+      );
       const newRoleId = Number(roleJson.data?.id || roleJson.data?.role?.id);
-      if (!newRoleId) {
-        toast.error("Role created but role_id was missing");
-        return;
-      }
+      if (!newRoleId) throw new Error("Role created but role_id was missing");
 
-      const putRes = await fetch("/api/bizpos/staffs", {
+      return apiJson("/api/bizpos/staffs", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -222,17 +193,103 @@ export default function BizPosStaffListPage() {
           custom_modules: selectedCodes,
         }),
       });
-      const putJson = await putRes.json();
-      if (putRes.ok && putJson.success) {
-        toast.success(`Permissions updated for ${permTarget.name}`);
-        setPermTarget(null);
-        loadData();
-      } else {
-        toast.error(putJson.message || "Failed to assign updated permissions");
+    },
+    onSuccess: () => {
+      if (permTarget) toast.success(`Permissions updated for ${permTarget.name}`);
+      setPermTarget(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.staffs() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.roles() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to assign updated permissions");
+    },
+  });
+
+  const saveEditMutation = useMutation({
+    mutationFn: async () => {
+      if (!editTarget) throw new Error("No staff selected");
+      const payload: Record<string, unknown> = {
+        id: Number(editTarget.id),
+        name: editForm.name.trim(),
+        email: editTarget.email,
+        phone: editForm.phone.trim(),
+        role_id: Number(editForm.role_id),
+        custom_modules: editTarget.modules || [],
+      };
+      if (editForm.password.trim()) {
+        payload.password = editForm.password.trim();
       }
-    } finally {
-      setSavingPerms(false);
+      await apiJson("/api/bizpos/staffs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (editForm.is_active !== Boolean(editTarget.is_active)) {
+        await apiJson("/api/bizpos/staffs", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: Number(editTarget.id),
+            is_active: editForm.is_active,
+          }),
+        });
+      }
+    },
+    onSuccess: () => {
+      toast.success(
+        editForm.password.trim()
+          ? `Updated ${editForm.name.trim()} & password`
+          : `Updated ${editForm.name.trim()}`
+      );
+      setEditTarget(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.staffs() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update staff");
+    },
+  });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: number | string; isActive: boolean }) =>
+      apiJson("/api/bizpos/staffs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: Number(id), is_active: isActive }),
+      }),
+    onSuccess: (_data, { id, isActive }) => {
+      const target = staffs.find((s) => s.id === id);
+      toast.success(`${target?.name || "Staff"} marked ${isActive ? "Active" : "Inactive"}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.staffs() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number | string) =>
+      apiJson(`/api/bizpos/staffs?id=${encodeURIComponent(String(id))}`, { method: "DELETE" }),
+    onSuccess: (_data, id) => {
+      const target = staffs.find((s) => s.id === id);
+      toast.success(`Deleted ${target?.name || "staff"}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.staffs() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to delete staff");
+    },
+  });
+
+  const savingPerms = savePermsMutation.isPending;
+  const savingEdit = saveEditMutation.isPending;
+
+  const handleSavePermissions = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!permTarget) return;
+    if (selectedCodes.length === 0) {
+      toast.error("Select at least one permission module");
+      return;
     }
+    savePermsMutation.mutate();
   };
 
   const openEditModal = (staff: StaffRecord) => {
@@ -247,82 +304,19 @@ export default function BizPosStaffListPage() {
     setShowEditPassword(false);
   };
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
+  const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTarget) return;
-    setSavingEdit(true);
-    try {
-      const payload: Record<string, unknown> = {
-        id: Number(editTarget.id),
-        name: editForm.name.trim(),
-        email: editTarget.email,
-        phone: editForm.phone.trim(),
-        role_id: Number(editForm.role_id),
-        custom_modules: editTarget.modules || [],
-      };
-      if (editForm.password.trim()) {
-        payload.password = editForm.password.trim();
-      }
-      const res = await fetch("/api/bizpos/staffs", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        if (editForm.is_active !== Boolean(editTarget.is_active)) {
-          await fetch("/api/bizpos/staffs", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              id: Number(editTarget.id),
-              is_active: editForm.is_active,
-            }),
-          });
-        }
-        toast.success(
-          editForm.password.trim()
-            ? `Updated ${editForm.name.trim()} & password`
-            : `Updated ${editForm.name.trim()}`
-        );
-        setEditTarget(null);
-        loadData();
-      } else {
-        toast.error(json.message || "Failed to update staff");
-      }
-    } finally {
-      setSavingEdit(false);
-    }
+    saveEditMutation.mutate();
   };
 
-  const handleToggleActive = async (staff: StaffRecord) => {
-    const nextActive = !staff.is_active;
-    const res = await fetch("/api/bizpos/staffs", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: Number(staff.id), is_active: nextActive }),
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
-      toast.success(`${staff.name} marked ${nextActive ? "Active" : "Inactive"}`);
-      loadData();
-    } else {
-      toast.error(json.message || "Failed to update status");
-    }
+  const handleToggleActive = (staff: StaffRecord) => {
+    toggleActiveMutation.mutate({ id: staff.id, isActive: !staff.is_active });
   };
 
-  const handleDelete = async (staff: StaffRecord) => {
+  const handleDelete = (staff: StaffRecord) => {
     if (!window.confirm(`Delete staff member "${staff.name}" (${staff.email})?`)) return;
-    const res = await fetch(`/api/bizpos/staffs?id=${encodeURIComponent(String(staff.id))}`, {
-      method: "DELETE",
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
-      toast.success(`Deleted ${staff.name}`);
-      loadData();
-    } else {
-      toast.error(json.message || "Failed to delete staff");
-    }
+    deleteMutation.mutate(staff.id);
   };
 
   const activeCount = useMemo(() => staffs.filter((s) => s.is_active).length, [staffs]);

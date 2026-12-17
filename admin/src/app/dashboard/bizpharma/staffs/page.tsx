@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Users,
   UserPlus,
@@ -56,11 +58,7 @@ function getEffectivePermissions(
 }
 
 export default function BizPharmaStaffListPage() {
-  const [staffs, setStaffs] = useState<StaffRecord[]>([]);
-  const [roles, setRoles] = useState<PlatformRoleItem[]>([]);
-  const [availablePermissions, setAvailablePermissions] = useState<AvailablePermissionItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -84,43 +82,31 @@ export default function BizPharmaStaffListPage() {
   const [permSelectedIds, setPermSelectedIds] = useState<string[]>([]);
 
   const [deleteTarget, setDeleteTarget] = useState<StaffRecord | null>(null);
-  const [actionLoading, setActionLoading] = useState(false);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
-      const [staffRes, metaRes] = await Promise.all([
-        fetch("/api/bizpharma/staff"),
-        fetch("/api/bizpharma/staff/permissions"),
-      ]);
-      const staffJson = await staffRes.json();
-      const metaJson = await metaRes.json();
+  const staffsQuery = useQuery({
+    queryKey: queryKeys.bizpharma.staffs(),
+    queryFn: () => apiJson<{ success: boolean; data?: StaffRecord[] }>("/api/bizpharma/staff"),
+  });
 
-      if (!staffRes.ok || !staffJson.success) {
-        setApiError(staffJson.message || "Failed to load BizPharma staff list");
-      } else {
-        setStaffs(Array.isArray(staffJson.data) ? staffJson.data : []);
-      }
+  const permissionsQuery = useQuery({
+    queryKey: queryKeys.bizpharma.permissions(),
+    queryFn: () =>
+      apiJson<{
+        success: boolean;
+        data?: { roles?: PlatformRoleItem[]; availablePermissions?: AvailablePermissionItem[] };
+      }>("/api/bizpharma/staff/permissions"),
+  });
 
-      if (metaRes.ok && metaJson.success && metaJson.data) {
-        setRoles(Array.isArray(metaJson.data.roles) ? metaJson.data.roles : []);
-        setAvailablePermissions(
-          Array.isArray(metaJson.data.availablePermissions)
-            ? metaJson.data.availablePermissions
-            : []
-        );
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const staffs = staffsQuery.data?.data ?? [];
+  const roles = permissionsQuery.data?.data?.roles ?? [];
+  const availablePermissions = permissionsQuery.data?.data?.availablePermissions ?? [];
+  const loading = staffsQuery.isLoading || (staffsQuery.isFetching && !staffsQuery.data);
+  const apiError = staffsQuery.error instanceof Error ? staffsQuery.error.message : null;
 
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+  const loadAll = () => {
+    void staffsQuery.refetch();
+    void permissionsQuery.refetch();
+  };
 
   const permLabelMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -185,6 +171,53 @@ export default function BizPharmaStaffListPage() {
     setShowEditPassword(false);
   };
 
+  const updateStaffMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
+      apiJson(`/api/bizpharma/staff/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.staffs() });
+    },
+  });
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      apiJson(`/api/bizpharma/staff/${encodeURIComponent(id)}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive }),
+      }),
+    onSuccess: (_data, { id, isActive }) => {
+      const target = staffs.find((s) => s.id === id);
+      toast.success(isActive ? `${target?.name || "Staff"} activated` : `${target?.name || "Staff"} deactivated`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.staffs() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    },
+  });
+
+  const deleteStaffMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiJson(`/api/bizpharma/staff/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => {
+      if (deleteTarget) toast.success(`Deleted staff member ${deleteTarget.name}`);
+      setDeleteTarget(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.staffs() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to delete staff member");
+    },
+  });
+
+  const actionLoading =
+    updateStaffMutation.isPending ||
+    toggleStatusMutation.isPending ||
+    deleteStaffMutation.isPending;
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editStaff) return;
@@ -201,41 +234,27 @@ export default function BizPharmaStaffListPage() {
       return;
     }
 
-    setActionLoading(true);
+    const payload: Record<string, unknown> = {
+      name: editForm.name.trim(),
+      email: editForm.email.trim(),
+      phone: editForm.phone.trim(),
+      role: editForm.roleTitle.trim() || null,
+      role_id: editForm.role_id || null,
+    };
+    if (editForm.newPassword.trim()) {
+      payload.password = editForm.newPassword;
+    }
+
     try {
-      const payload: Record<string, unknown> = {
-        name: editForm.name.trim(),
-        email: editForm.email.trim(),
-        phone: editForm.phone.trim(),
-        role: editForm.roleTitle.trim() || null,
-        role_id: editForm.role_id || null,
-      };
-      if (editForm.newPassword.trim()) {
-        payload.password = editForm.newPassword;
-      }
-
-      const res = await fetch(`/api/bizpharma/staff/${encodeURIComponent(editStaff.id)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to update staff member");
-        return;
-      }
-
+      await updateStaffMutation.mutateAsync({ id: editStaff.id, payload });
       toast.success(
         editForm.newPassword.trim()
           ? `Updated profile and password for ${editForm.name.trim()}`
           : `Updated staff member ${editForm.name.trim()}`
       );
       setEditStaff(null);
-      loadAll();
-    } catch {
-      toast.error("Network error while updating staff member");
-    } finally {
-      setActionLoading(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update staff member");
     }
   };
 
@@ -269,85 +288,35 @@ export default function BizPharmaStaffListPage() {
       return;
     }
 
-    setActionLoading(true);
+    const payload: Record<string, unknown> =
+      permAccessMode === "custom"
+        ? {
+            role_id: null,
+            custom_modules: permSelectedIds,
+            permissions: permSelectedIds,
+          }
+        : {
+            role_id: permSelectedRoleId,
+            custom_modules: [],
+            permissions: [],
+          };
+
     try {
-      const payload: Record<string, unknown> =
-        permAccessMode === "custom"
-          ? {
-              role_id: null,
-              custom_modules: permSelectedIds,
-              permissions: permSelectedIds,
-            }
-          : {
-              role_id: permSelectedRoleId,
-              custom_modules: [],
-              permissions: [],
-            };
-
-      const res = await fetch(`/api/bizpharma/staff/${encodeURIComponent(permStaff.id)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to update permissions");
-        return;
-      }
-
+      await updateStaffMutation.mutateAsync({ id: permStaff.id, payload });
       toast.success(`Permissions updated for ${permStaff.name}`);
       setPermStaff(null);
-      loadAll();
-    } catch {
-      toast.error("Network error while updating permissions");
-    } finally {
-      setActionLoading(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update permissions");
     }
   };
 
-  const handleToggleActive = async (s: StaffRecord) => {
-    const nextActive = !s.isActive;
-    setActionLoading(true);
-    try {
-      const res = await fetch(`/api/bizpharma/staff/${encodeURIComponent(s.id)}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: nextActive }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to update status");
-        return;
-      }
-      toast.success(nextActive ? `${s.name} activated` : `${s.name} deactivated`);
-      loadAll();
-    } catch {
-      toast.error("Network error while updating status");
-    } finally {
-      setActionLoading(false);
-    }
+  const handleToggleActive = (s: StaffRecord) => {
+    toggleStatusMutation.mutate({ id: s.id, isActive: !s.isActive });
   };
 
-  const handleDeleteStaff = async () => {
+  const handleDeleteStaff = () => {
     if (!deleteTarget) return;
-    setActionLoading(true);
-    try {
-      const res = await fetch(`/api/bizpharma/staff/${encodeURIComponent(deleteTarget.id)}`, {
-        method: "DELETE",
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to delete staff member");
-        return;
-      }
-      toast.success(`Deleted staff member ${deleteTarget.name}`);
-      setDeleteTarget(null);
-      loadAll();
-    } catch {
-      toast.error("Network error while deleting staff member");
-    } finally {
-      setActionLoading(false);
-    }
+    deleteStaffMutation.mutate(deleteTarget.id);
   };
 
   const totalStaff = staffs.length;

@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, RefreshCw, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   type TabKey,
   type DatePreset,
@@ -54,15 +56,9 @@ function getStatusBadge(status?: string): string {
 }
 
 export default function BizPharmaVerificationsPage() {
-  const [pharmacies, setPharmacies] = useState<PharmacyVerification[]>([]);
-  const [renewals, setRenewals] = useState<PendingRenewal[]>([]);
-  const [metrics, setMetrics] = useState<VerificationsMetrics>({});
-  const [totalPages, setTotalPages] = useState(1);
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const limit = 20;
-
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabKey>("registrations");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -72,7 +68,6 @@ export default function BizPharmaVerificationsPage() {
   const [customEnd, setCustomEnd] = useState("");
 
   const [inspectTarget, setInspectTarget] = useState<PharmacyVerification | null>(null);
-  const [loadingInspect, setLoadingInspect] = useState(false);
   const [showTradePdf, setShowTradePdf] = useState(false);
   const [showDrugPdf, setShowDrugPdf] = useState(false);
 
@@ -93,24 +88,29 @@ export default function BizPharmaVerificationsPage() {
     subtitle?: string;
   } | null>(null);
   const [approvalNotes, setApprovalNotes] = useState("");
-  const [submittingAction, setSubmittingAction] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
+  const filterParams = useMemo(
+    () => ({
+      page,
+      limit,
+      statusFilter,
+      search: search.trim(),
+      datePreset,
+      customStart,
+      customEnd,
+    }),
+    [page, limit, statusFilter, search, datePreset, customStart, customEnd]
+  );
+
+  const verificationsQuery = useQuery({
+    queryKey: queryKeys.bizpharma.verifications(filterParams),
+    queryFn: async () => {
       const params = new URLSearchParams();
       params.set("page", String(page));
       params.set("limit", String(limit));
-      if (statusFilter !== "ALL") {
-        params.set("status", statusFilter);
-      }
-      if (search.trim()) {
-        params.set("search", search.trim());
-      }
-      if (datePreset !== "all") {
-        params.set("datePreset", datePreset);
-      }
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (search.trim()) params.set("search", search.trim());
+      if (datePreset !== "all") params.set("datePreset", datePreset);
       if (datePreset === "custom") {
         if (customStart) params.set("startDate", customStart);
         if (customEnd) params.set("endDate", customEnd);
@@ -119,36 +119,52 @@ export default function BizPharmaVerificationsPage() {
         if (range.start) params.set("startDate", range.start);
         if (range.end) params.set("endDate", range.end);
       }
+      return apiJson<{
+        success: boolean;
+        data?: PharmacyVerification[];
+        metrics?: VerificationsMetrics;
+        pagination?: { totalPages?: number };
+      }>(`/api/bizpharma/verifications?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+  });
 
-      const [verRes, renRes] = await Promise.all([
-        fetch(`/api/bizpharma/verifications?${params.toString()}`),
-        fetch("/api/bizpharma/pending-renewals"),
-      ]);
-      const verJson = await verRes.json();
-      const renJson = await renRes.json();
+  const renewalsQuery = useQuery({
+    queryKey: queryKeys.bizpharma.renewals(),
+    queryFn: () =>
+      apiJson<{ success: boolean; data?: PendingRenewal[] }>("/api/bizpharma/pending-renewals"),
+  });
 
-      if (!verRes.ok || !verJson.success) {
-        setApiError(verJson.message || "Failed to fetch BizPharma verifications");
-        setPharmacies([]);
-      } else {
-        setPharmacies(Array.isArray(verJson.data) ? verJson.data : []);
-        setMetrics(verJson.metrics || {});
-        setTotalPages(verJson.pagination?.totalPages || 1);
-      }
-
-      if (renRes.ok && renJson.success) {
-        setRenewals(Array.isArray(renJson.data) ? renJson.data : []);
-      }
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, limit, statusFilter, search, datePreset, customStart, customEnd]);
+  const inspectQuery = useQuery({
+    queryKey: queryKeys.bizpharma.verificationDetail(inspectTarget?.id || ""),
+    queryFn: () =>
+      apiJson<{ success: boolean; data?: PharmacyVerification }>(
+        `/api/bizpharma/verifications/${encodeURIComponent(inspectTarget!.id)}`
+      ),
+    enabled: Boolean(inspectTarget?.id),
+  });
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (inspectTarget && inspectQuery.data?.data) {
+      setInspectTarget((prev) =>
+        prev && prev.id === inspectTarget.id ? { ...prev, ...inspectQuery.data!.data } : prev
+      );
+    }
+  }, [inspectQuery.data, inspectTarget?.id]);
+
+  const pharmacies = verificationsQuery.data?.data ?? [];
+  const metrics = verificationsQuery.data?.metrics ?? {};
+  const totalPages = verificationsQuery.data?.pagination?.totalPages ?? 1;
+  const renewals = renewalsQuery.data?.data ?? [];
+  const loading = verificationsQuery.isLoading || (verificationsQuery.isFetching && !verificationsQuery.data);
+  const loadingInspect = inspectQuery.isFetching;
+  const apiError =
+    verificationsQuery.error instanceof Error ? verificationsQuery.error.message : null;
+
+  const loadData = () => {
+    void verificationsQuery.refetch();
+    void renewalsQuery.refetch();
+  };
 
   useEffect(() => {
     setPage(1);
@@ -167,120 +183,102 @@ export default function BizPharmaVerificationsPage() {
     return pharmacies;
   }, [pharmacies, activeTab]);
 
-  const openInspectModal = async (biz: PharmacyVerification) => {
+  const openInspectModal = (biz: PharmacyVerification) => {
     setInspectTarget(biz);
     setShowTradePdf(false);
     setShowDrugPdf(false);
-    setLoadingInspect(true);
-    try {
-      const res = await fetch(`/api/bizpharma/verifications/${encodeURIComponent(biz.id)}`);
-      const json = await res.json();
-      if (res.ok && json.success && json.data) {
-        setInspectTarget((prev) => (prev && prev.id === biz.id ? { ...prev, ...json.data } : prev));
-      }
-    } catch {
-      // Keep list record on transient inspect error
-    } finally {
-      setLoadingInspect(false);
-    }
   };
 
-  const handleApproveSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!approveTarget) return;
-    setSubmittingAction(true);
-    try {
+  const approveMutation = useMutation({
+    mutationFn: async (target: NonNullable<typeof approveTarget>) => {
       const url =
-        approveTarget.kind === "renewal"
-          ? `/api/bizpharma/renewals/${encodeURIComponent(approveTarget.id)}/approve`
-          : `/api/bizpharma/verifications/${encodeURIComponent(approveTarget.id)}/approve`;
+        target.kind === "renewal"
+          ? `/api/bizpharma/renewals/${encodeURIComponent(target.id)}/approve`
+          : `/api/bizpharma/verifications/${encodeURIComponent(target.id)}/approve`;
       const payload =
-        approveTarget.kind === "verification" && approvalNotes.trim()
+        target.kind === "verification" && approvalNotes.trim()
           ? { notes: approvalNotes.trim() }
           : {};
-      const res = await fetch(url, {
+      return apiJson(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to approve request");
-        return;
-      }
+    },
+    onSuccess: (_data, target) => {
       toast.success(
-        approveTarget.kind === "renewal"
-          ? "Subscription renewal approved"
-          : `Approved ${approveTarget.name}`
+        target.kind === "renewal" ? "Subscription renewal approved" : `Approved ${target.name}`
       );
       setApproveTarget(null);
       setApprovalNotes("");
-      loadData();
-    } catch {
-      toast.error("Network error while approving request");
-    } finally {
-      setSubmittingAction(false);
-    }
-  };
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.all });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to approve request");
+    },
+  });
 
-  const handleGeneratePasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!passwordTarget) return;
-    setSubmittingAction(true);
-    try {
-      const res = await fetch(
-        `/api/bizpharma/verifications/${encodeURIComponent(passwordTarget.id)}/generate-password`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            password: customPassword.trim() || undefined,
-            sendEmail: sendPasswordEmail,
-          }),
-        }
-      );
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to generate password");
-        return;
-      }
-      toast.success(`Password updated for ${passwordTarget.name}`);
+  const passwordMutation = useMutation({
+    mutationFn: async (target: PharmacyVerification) =>
+      apiJson(`/api/bizpharma/verifications/${encodeURIComponent(target.id)}/generate-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password: customPassword.trim() || undefined,
+          sendEmail: sendPasswordEmail,
+        }),
+      }),
+    onSuccess: (_data, target) => {
+      toast.success(`Password updated for ${target.name}`);
       setPasswordTarget(null);
-      loadData();
-    } catch {
-      toast.error("Network error while setting password");
-    } finally {
-      setSubmittingAction(false);
-    }
-  };
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.all });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to generate password");
+    },
+  });
 
-  const handleRejectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rejectTarget) return;
-    setSubmittingAction(true);
-    try {
+  const rejectMutation = useMutation({
+    mutationFn: async (target: NonNullable<typeof rejectTarget>) => {
       const url =
-        rejectTarget.kind === "renewal"
-          ? `/api/bizpharma/renewals/${encodeURIComponent(rejectTarget.id)}/reject`
-          : `/api/bizpharma/verifications/${encodeURIComponent(rejectTarget.id)}/reject`;
-      const res = await fetch(url, {
+        target.kind === "renewal"
+          ? `/api/bizpharma/renewals/${encodeURIComponent(target.id)}/reject`
+          : `/api/bizpharma/verifications/${encodeURIComponent(target.id)}/reject`;
+      return apiJson(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: rejectionReason.trim() }),
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        toast.error(json.message || "Failed to reject request");
-        return;
-      }
-      toast.success(`Rejected ${rejectTarget.name}`);
+    },
+    onSuccess: (_data, target) => {
+      toast.success(`Rejected ${target.name}`);
       setRejectTarget(null);
-      loadData();
-    } catch {
-      toast.error("Network error while rejecting request");
-    } finally {
-      setSubmittingAction(false);
-    }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.all });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to reject request");
+    },
+  });
+
+  const submittingAction =
+    approveMutation.isPending || passwordMutation.isPending || rejectMutation.isPending;
+
+  const handleApproveSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approveTarget) return;
+    approveMutation.mutate(approveTarget);
+  };
+
+  const handleGeneratePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordTarget) return;
+    passwordMutation.mutate(passwordTarget);
+  };
+
+  const handleRejectSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    rejectMutation.mutate(rejectTarget);
   };
 
   const copyText = (text: string, label: string) => {
