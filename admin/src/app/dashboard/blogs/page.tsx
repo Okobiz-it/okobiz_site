@@ -1,34 +1,36 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Plus, Edit2, Trash2, BookOpen, Search, User } from "lucide-react";
 import { cleanSnippet } from "@/lib/richText";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 
 export default function BlogsPage() {
-  const [blogs, setBlogs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
 
-  const fetchBlogs = async () => {
-    try {
-      const res = await fetch("/api/blogs");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setBlogs(data.data);
-      }
-    } catch (e) {
-      console.warn("Failed to fetch blogs:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const blogsQuery = useQuery({
+    queryKey: queryKeys.cms.blogs(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/blogs"),
+  });
+  const blogs = Array.isArray(blogsQuery.data?.data) ? blogsQuery.data.data : [];
+  const loading = blogsQuery.isLoading;
 
-  useEffect(() => {
-    fetchBlogs();
-  }, []);
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/blogs?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("Blog post deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.blogs() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+    onError: () => {
+      toast.error("Failed to delete post");
+    },
+  });
 
   const handleDelete = async (id: string) => {
     const ok = await confirmAction({
@@ -38,13 +40,7 @@ export default function BlogsPage() {
       variant: "danger",
     });
     if (!ok) return;
-    try {
-      await fetch(`/api/blogs?id=${id}`, { method: "DELETE" });
-      toast.warning("Blog post deleted");
-      fetchBlogs();
-    } catch (e) {
-      toast.error("Failed to delete post");
-    }
+    deleteMutation.mutate(id);
   };
 
   const filtered = blogs.filter(

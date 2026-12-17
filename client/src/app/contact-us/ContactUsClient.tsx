@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Phone, Mail, Clock, MapPin, Send } from "lucide-react";
 import PageBanner from "@/components/PageBanner";
@@ -16,22 +17,20 @@ export default function ContactUsPage() {
     subject: "Website Development",
     message: "",
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setFeedback(null);
+  const contactMutation = useMutation({
+    mutationFn: (payload: typeof formData) => sendContactMessage(payload),
+    onSettled: () => {
+      router.push("/thankyou");
+    },
+  });
+  const isSubmitting = contactMutation.isPending;
 
-    try {
-      await sendContactMessage(formData);
-      router.push("/thankyou");
-    } catch (err) {
-      router.push("/thankyou");
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    contactMutation.mutate(formData);
   };
 
   return (

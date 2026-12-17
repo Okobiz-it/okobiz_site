@@ -1,6 +1,8 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Users,
   Briefcase,
@@ -18,7 +20,20 @@ import {
 } from "lucide-react";
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<any>({
+  const statsQuery = useQuery({
+    queryKey: queryKeys.stats(),
+    queryFn: () => apiJson<{ success: boolean; data: any }>("/api/stats"),
+  });
+  const inquiriesQuery = useQuery({
+    queryKey: queryKeys.cms.inquiries(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/inquiries"),
+  });
+  const heroQuery = useQuery({
+    queryKey: queryKeys.cms.hero(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/hero"),
+  });
+
+  const stats = statsQuery.data?.data ?? {
     clients: 0,
     themes: 0,
     products: 0,
@@ -27,23 +42,10 @@ export default function DashboardPage() {
     inquiries: 0,
     newInquiries: 0,
     heroSlides: 0,
-  });
-  const [inquiries, setInquiries] = useState<any[]>([]);
-  const [heroSlides, setHeroSlides] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/stats").then(r => r.json()),
-      fetch("/api/inquiries").then(r => r.json()),
-      fetch("/api/hero").then(r => r.json())
-    ]).then(([statsRes, inqRes, heroRes]) => {
-      if (statsRes.success) setStats(statsRes.data);
-      if (inqRes.success) setInquiries(inqRes.data.slice(0, 5));
-      if (heroRes.success) setHeroSlides(heroRes.data);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  }, []);
+  };
+  const inquiries = (inquiriesQuery.data?.data ?? []).slice(0, 5);
+  const heroSlides = heroQuery.data?.data ?? [];
+  const loading = statsQuery.isLoading || inquiriesQuery.isLoading || heroQuery.isLoading;
 
   const STAT_CARDS = [
     { title: "Products & SaaS", count: stats.products || 0, icon: Package, href: "/dashboard/products", color: "from-blue-600 to-cyan-600" },

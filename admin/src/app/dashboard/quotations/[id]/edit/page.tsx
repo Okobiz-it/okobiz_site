@@ -1,41 +1,33 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { QuotationForm } from "@/components/quotation/quotation-form";
 import { BillForm } from "@/components/quotation/bill-form";
 import { RefreshCw, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiJson, queryKeys } from "@/lib/query-client";
 
 export default function EditQuotationPage() {
   const params = useParams();
   const router = useRouter();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const rawId = params.id as string;
   const quoteId = rawId ? decodeURIComponent(rawId).trim() : "";
 
-  useEffect(() => {
-    if (!quoteId) return;
-    setLoading(true);
-    setError(null);
+  const docQuery = useQuery({
+    queryKey: queryKeys.quotations.detail(quoteId),
+    queryFn: () =>
+      apiJson<{ success: boolean; data: any }>(
+        `/api/quotations/${encodeURIComponent(quoteId)}`
+      ),
+    enabled: Boolean(quoteId),
+  });
 
-    fetch(`/api/quotations/${encodeURIComponent(quoteId)}`)
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success && resData.data) {
-          setData(resData.data);
-        } else {
-          setError(resData.message || "Failed to load quotation details");
-        }
-      })
-      .catch((err) => {
-        setError(err.message || "Failed to connect to quotation service");
-      })
-      .finally(() => setLoading(false));
-  }, [quoteId]);
+  const data = docQuery.data?.data ?? null;
+  const loading = docQuery.isLoading;
+  const error = docQuery.error instanceof Error ? docQuery.error.message : null;
 
   if (loading) {
     return (
@@ -52,24 +44,7 @@ export default function EditQuotationPage() {
         <h2 className="text-lg font-bold text-red-600 mb-2">Error Loading Quotation</h2>
         <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">{error || "Quotation not found"}</p>
         <div className="flex items-center justify-center gap-3">
-          <Button
-            variant="outline"
-            onClick={() => {
-              setLoading(true);
-              setError(null);
-              fetch(`/api/quotations/${encodeURIComponent(quoteId)}`)
-                .then((res) => res.json())
-                .then((resData) => {
-                  if (resData.success && resData.data) {
-                    setData(resData.data);
-                  } else {
-                    setError(resData.message || "Failed to load quotation details");
-                  }
-                })
-                .catch((err) => setError(err.message || "Failed to connect to quotation service"))
-                .finally(() => setLoading(false));
-            }}
-          >
+          <Button variant="outline" onClick={() => void docQuery.refetch()}>
             <RefreshCw className="w-4 h-4 mr-1.5" /> Retry
           </Button>
           <Button onClick={() => router.push("/dashboard/quotations")}>

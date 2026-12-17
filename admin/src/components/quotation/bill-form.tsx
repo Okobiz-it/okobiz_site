@@ -1,7 +1,9 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
 import { Receipt } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { BillPrintSheet, BillRow } from "./bill-print-sheet";
@@ -26,6 +28,7 @@ export function BillForm({
   sourceRefNo,
 }: BillFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isRevise = Boolean(reviseFromId);
 
   // Basic Details
@@ -383,6 +386,7 @@ export function BillForm({
             ? "Revised bill saved successfully"
             : "Bill created successfully"
         );
+        void queryClient.invalidateQueries({ queryKey: queryKeys.quotations.all });
         router.push("/dashboard/quotations/manage-bills");
         router.refresh();
       } else {

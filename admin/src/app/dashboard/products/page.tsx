@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Plus,
   Search,
@@ -21,30 +23,30 @@ const ITEMS_PER_PAGE = 10;
 
 export default function ProductsPage() {
   const router = useRouter();
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
-  const fetchProducts = async () => {
-    try {
-      const res = await fetch("/api/products");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setProducts(data.data);
-      }
-    } catch (e) {
-      console.warn("Failed to fetch products:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const productsQuery = useQuery({
+    queryKey: queryKeys.cms.products(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/products"),
+  });
+  const products = Array.isArray(productsQuery.data?.data) ? productsQuery.data.data : [];
+  const loading = productsQuery.isLoading;
 
-  useEffect(() => {
-    fetchProducts();
-  }, []);
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/products?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("Product deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.products() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+    onError: () => {
+      toast.error("Failed to delete product");
+    },
+  });
 
   const handleDelete = async (id: string) => {
     const ok = await confirmAction({
@@ -54,13 +56,7 @@ export default function ProductsPage() {
       variant: "danger",
     });
     if (!ok) return;
-    try {
-      await fetch(`/api/products?id=${id}`, { method: "DELETE" });
-      toast.warning("Product deleted");
-      fetchProducts();
-    } catch (err) {
-      toast.error("Failed to delete product");
-    }
+    deleteMutation.mutate(id);
   };
 
   // Filter & Pagination logic

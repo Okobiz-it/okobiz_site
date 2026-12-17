@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
 import Link from "next/link";
 import {
   Briefcase,
@@ -33,6 +35,7 @@ interface JobFormProps {
 
 export function JobForm({ initialData, isEdit = false }: JobFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<JobFormData>(DEFAULT_FORM);
   const [isCustomDept, setIsCustomDept] = useState(false);
   const [customDeptInput, setCustomDeptInput] = useState("");
@@ -136,6 +139,8 @@ export function JobForm({ initialData, isEdit = false }: JobFormProps) {
       }
 
       toast.success(isEdit ? "Job opening updated!" : "Job opening published!");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.jobs() });
+      if (form._id) void queryClient.invalidateQueries({ queryKey: queryKeys.cms.job(String(form._id)) });
       router.push("/dashboard/career");
       router.refresh();
     } catch (err: any) {

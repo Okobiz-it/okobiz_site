@@ -1,48 +1,34 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { JobForm } from "@/components/career/JobForm";
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
+import { queryKeys } from "@/lib/query-client";
 
 export default function EditJobPage() {
   const params = useParams();
-  const router = useRouter();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const id = String(params.id || "");
 
-  useEffect(() => {
-    if (!params.id) return;
-    setLoading(true);
-    fetch(`/api/jobs?id=${params.id}`)
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success && resData.data) {
-          setData(resData.data);
-        } else {
-          // Fallback to slug lookup
-          fetch(`/api/jobs?slug=${params.id}`)
-            .then((r) => r.json())
-            .then((bySlug) => {
-              if (bySlug.success && bySlug.data) {
-                setData(bySlug.data);
-              } else {
-                setError(resData.message || "Job opening not found");
-              }
-            })
-            .catch((e) => setError(e.message))
-            .finally(() => setLoading(false));
-          return;
-        }
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err.message || "Failed to load job");
-        setLoading(false);
-      });
-  }, [params.id]);
+  const jobQuery = useQuery({
+    queryKey: queryKeys.cms.job(id),
+    queryFn: async () => {
+      const res = await fetch(`/api/jobs?id=${encodeURIComponent(id)}`);
+      const resData = await res.json();
+      if (resData.success && resData.data) return resData.data;
+      const slugRes = await fetch(`/api/jobs?slug=${encodeURIComponent(id)}`);
+      const bySlug = await slugRes.json();
+      if (bySlug.success && bySlug.data) return bySlug.data;
+      throw new Error(resData.message || "Job opening not found");
+    },
+    enabled: Boolean(id),
+  });
+
+  const data = jobQuery.data;
+  const loading = jobQuery.isLoading;
+  const error = jobQuery.error instanceof Error ? jobQuery.error.message : null;
 
   if (loading) {
     return (

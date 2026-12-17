@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Users,
   Plus,
@@ -85,16 +87,12 @@ function parseCsvLine(line: string): string[] {
 }
 
 export default function CrmCustomerProfilingPage() {
-  const [customers, setCustomers] = useState<CrmCustomer[]>([]);
-  const [salesmen, setSalesmen] = useState<CrmSalesman[]>([]);
-  const [loggedUser, setLoggedUser] = useState<{ name?: string; email?: string }>({});
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<string>("ALL");
   const [rygFilter, setRygFilter] = useState<string>("ALL");
   const [industryFilter, setIndustryFilter] = useState<string>("ALL");
   const [salesmanFilter, setSalesmanFilter] = useState<string>("ALL");
-  const [nextCode, setNextCode] = useState("OKB-C-0107");
   const [currentPage, setCurrentPage] = useState(1);
 
   // Add Customer Modal (Bare minimum fields only)
@@ -117,31 +115,34 @@ export default function CrmCustomerProfilingPage() {
   >([]);
   const [importingCsv, setImportingCsv] = useState(false);
 
-  const loadAll = async () => {
-    setLoading(true);
-    try {
-      const [cRes, sRes, meRes] = await Promise.all([
-        fetch("/api/crm/customers"),
-        fetch("/api/crm/salesmen"),
-        fetch("/api/auth/me"),
-      ]);
-      const [cData, sData, meData] = await Promise.all([cRes.json(), sRes.json(), meRes.json()]);
-      if (cData.success) {
-        setCustomers(cData.data || []);
-        if (cData.nextCustomerCode) setNextCode(cData.nextCustomerCode);
-      }
-      if (sData.success) setSalesmen(sData.data || []);
-      if (meData.authenticated && meData.user) setLoggedUser(meData.user);
-    } catch {
-      toast.error("Failed to load CRM data");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const customersQuery = useQuery({
+    queryKey: queryKeys.crm.customers(),
+    queryFn: () =>
+      apiJson<{ success: boolean; data?: CrmCustomer[]; nextCustomerCode?: string }>(
+        "/api/crm/customers"
+      ),
+  });
+  const salesmenQuery = useQuery({
+    queryKey: queryKeys.crm.salesmen(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmSalesman[] }>("/api/crm/salesmen"),
+  });
+  const meQuery = useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/me");
+      return res.json() as Promise<{ authenticated?: boolean; user?: { name?: string; email?: string } }>;
+    },
+  });
 
-  useEffect(() => {
-    loadAll();
-  }, []);
+  const customers = customersQuery.data?.data ?? [];
+  const nextCode = customersQuery.data?.nextCustomerCode ?? "OKB-C-0107";
+  const salesmen = salesmenQuery.data?.data ?? [];
+  const loggedUser = meQuery.data?.authenticated && meQuery.data.user ? meQuery.data.user : {};
+  const loading = customersQuery.isLoading || salesmenQuery.isLoading;
+
+  const loadAll = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.crm.all });
+  };
 
   const filtered = useMemo(() => {
     return customers.filter((c) => {

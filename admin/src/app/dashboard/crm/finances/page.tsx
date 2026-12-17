@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Wallet, Coins, CheckCircle2, AlertCircle, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,25 +12,16 @@ import { CrmCustomer, PAYMENT_RYG_META, PaymentLikelihoodRYG } from "@/types/crm
 import { CrmAvatar, CrmPageHeader, CrmPagination, paginateList, RygPill } from "@/components/crm/crm-ui";
 
 export default function CrmFinancesRygPage() {
-  const [customers, setCustomers] = useState<CrmCustomer[]>([]);
+  const queryClient = useQueryClient();
   const [rygFilter, setRygFilter] = useState<"ALL" | PaymentLikelihoodRYG>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
-  const [loading, setLoading] = useState(true);
 
-  const loadAll = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/crm/customers");
-      const data = await res.json();
-      if (data.success) setCustomers(data.data || []);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadAll();
-  }, []);
+  const customersQuery = useQuery({
+    queryKey: queryKeys.crm.customers(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmCustomer[] }>("/api/crm/customers"),
+  });
+  const customers = customersQuery.data?.data ?? [];
+  const loading = customersQuery.isLoading;
 
   const filtered = useMemo(() => {
     return customers.filter((c) => rygFilter === "ALL" || c.payment_tier_ryg === rygFilter);
@@ -64,17 +57,26 @@ export default function CrmFinancesRygPage() {
     return { deal, paid, due, amc, dueByRyg, countByRyg };
   }, [customers]);
 
-  const handleRygChange = async (c: CrmCustomer, ryg: PaymentLikelihoodRYG) => {
-    await fetch(`/api/crm/customers/${encodeURIComponent(String(c._id))}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ payment_tier_ryg: ryg }),
-    });
-    toast.success(`Payment status set to ${ryg}`);
-    loadAll();
+  const updateCustomerMutation = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) =>
+      apiJson(`/api/crm/customers/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.all });
+    },
+  });
+
+  const handleRygChange = (c: CrmCustomer, ryg: PaymentLikelihoodRYG) => {
+    updateCustomerMutation.mutate(
+      { id: String(c._id), body: { payment_tier_ryg: ryg } },
+      { onSuccess: () => toast.success(`Payment status set to ${ryg}`) }
+    );
   };
 
-  const handleQuickPayment = async (c: CrmCustomer) => {
+  const handleQuickPayment = (c: CrmCustomer) => {
     const raw = window.prompt(
       `Record payment received from ${c.customer_name} (Current Due: ৳${c.due_amount}):`,
       String(c.due_amount || 0)
@@ -92,18 +94,13 @@ export default function CrmFinancesRygPage() {
       note: "Collected via CRM Finances ledger",
     };
 
-    const res = await fetch(`/api/crm/customers/${encodeURIComponent(String(c._id))}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        paid_amount: newPaid,
-        payment_history: [entry, ...(c.payment_history || [])],
-      }),
-    });
-    if ((await res.json()).success) {
-      toast.success(`Recorded ৳${amt.toLocaleString("en-IN")} payment`);
-      loadAll();
-    }
+    updateCustomerMutation.mutate(
+      {
+        id: String(c._id),
+        body: { paid_amount: newPaid, payment_history: [entry, ...(c.payment_history || [])] },
+      },
+      { onSuccess: () => toast.success(`Recorded ৳${amt.toLocaleString("en-IN")} payment`) }
+    );
   };
 
   const borderAccents: Record<PaymentLikelihoodRYG, string> = {

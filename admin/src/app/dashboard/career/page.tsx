@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   GraduationCap,
   Plus,
@@ -30,73 +32,46 @@ export default function CareerDashboardPage() {
   const [jobs, setJobs] = useState<JobOpening[]>([]);
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [templates, setTemplates] = useState<EmailTemplateItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingTemplates, setLoadingTemplates] = useState(false);
 
   // Modular Custom Hooks for Workflows
   const jobsHook = useCareerJobs(jobs, setJobs, searchQuery);
   const templatesHook = useCareerTemplates(templates, setTemplates, searchQuery);
   const appsHook = useCareerApplications(applications, setApplications, templates, searchQuery);
 
-  // Fetch Jobs & Applications
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [jobsRes, appsRes] = await Promise.allSettled([
-        fetch("/api/jobs"),
-        fetch("/api/applications")
-      ]);
-
-      if (jobsRes.status === "fulfilled" && jobsRes.value.ok) {
-        try {
-          const jobsData = await jobsRes.value.json();
-          if (jobsData.success && Array.isArray(jobsData.data)) {
-            setJobs(jobsData.data);
-          }
-        } catch (e) {
-          console.error("Failed to parse jobs data:", e);
-        }
-      }
-
-      if (appsRes.status === "fulfilled" && appsRes.value.ok) {
-        try {
-          const appsData = await appsRes.value.json();
-          if (appsData.success && Array.isArray(appsData.data)) {
-            setApplications(appsData.data);
-          }
-        } catch (e) {
-          console.error("Failed to parse applications data:", e);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load career data:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Fetch Email Templates
-  const fetchTemplates = async () => {
-    try {
-      setLoadingTemplates(true);
-      const res = await fetch("/api/jobs/templates");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.data)) {
-          setTemplates(data.data);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load templates:", err);
-    } finally {
-      setLoadingTemplates(false);
-    }
-  };
+  const jobsQuery = useQuery({
+    queryKey: queryKeys.cms.jobs(),
+    queryFn: () => apiJson<{ success: boolean; data: JobOpening[] }>("/api/jobs"),
+  });
+  const appsQuery = useQuery({
+    queryKey: queryKeys.cms.applications(),
+    queryFn: () => apiJson<{ success: boolean; data: JobApplication[] }>("/api/applications"),
+  });
+  const templatesQuery = useQuery({
+    queryKey: queryKeys.cms.jobTemplates(),
+    queryFn: () => apiJson<{ success: boolean; data: EmailTemplateItem[] }>("/api/jobs/templates"),
+  });
 
   useEffect(() => {
-    fetchData();
-    fetchTemplates();
-  }, []);
+    if (Array.isArray(jobsQuery.data?.data)) setJobs(jobsQuery.data.data);
+  }, [jobsQuery.data]);
+
+  useEffect(() => {
+    if (Array.isArray(appsQuery.data?.data)) setApplications(appsQuery.data.data);
+  }, [appsQuery.data]);
+
+  useEffect(() => {
+    if (Array.isArray(templatesQuery.data?.data)) setTemplates(templatesQuery.data.data);
+  }, [templatesQuery.data]);
+
+  const loading = jobsQuery.isLoading || appsQuery.isLoading;
+  const loadingTemplates = templatesQuery.isLoading;
+  const fetchData = () => {
+    void jobsQuery.refetch();
+    void appsQuery.refetch();
+  };
+  const fetchTemplates = () => {
+    void templatesQuery.refetch();
+  };
 
   return (
     <div className="w-full space-y-6 text-gray-200">

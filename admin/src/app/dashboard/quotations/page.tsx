@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { format } from "@/lib/date";
 import {
   FileText,
@@ -47,10 +49,8 @@ import {
 } from "@/lib/quotation-revisions";
 
 export default function ManageQuotationsPage() {
-  const [quotations, setQuotations] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [nextRefNo, setNextRefNo] = useState("");
 
   // Date range summary filter (This Month default)
   const [dateRangePreset, setDateRangePreset] = useState<DateRangePreset>("THIS_MONTH");
@@ -66,30 +66,33 @@ export default function ManageQuotationsPage() {
 
   // Delete modal state
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchQuotations = async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.append("doc_type", "QUOTATION");
+  const quotationsQuery = useQuery({
+    queryKey: queryKeys.quotations.list("quotation"),
+    queryFn: () =>
+      apiJson<{ success: boolean; data?: any[]; nextRefNo?: string }>(
+        "/api/quotations?doc_type=QUOTATION"
+      ),
+  });
 
-      const res = await fetch(`/api/quotations?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setQuotations(data.data || []);
-        if (data.nextRefNo) setNextRefNo(data.nextRefNo);
-      }
-    } catch {
-      toast.error("Failed to load quotations");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const quotations = quotationsQuery.data?.data ?? [];
+  const nextRefNo = quotationsQuery.data?.nextRefNo ?? "";
+  const loading = quotationsQuery.isLoading;
 
-  useEffect(() => {
-    fetchQuotations();
-  }, []);
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiJson(`/api/quotations/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.success("Quotation deleted successfully");
+      setDeleteId(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.quotations.all });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to delete");
+      setDeleteId(null);
+    },
+  });
+  const isDeleting = deleteMutation.isPending;
 
   // Reset to page 1 whenever search query changes
   useEffect(() => {
@@ -101,26 +104,9 @@ export default function ManageQuotationsPage() {
     setCurrentPage(1);
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!deleteId) return;
-    setIsDeleting(true);
-    try {
-      const res = await fetch(`/api/quotations/${encodeURIComponent(deleteId)}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success("Quotation deleted successfully");
-        await fetchQuotations();
-      } else {
-        toast.error(data.message || "Failed to delete");
-      }
-    } catch {
-      toast.error("An error occurred during deletion");
-    } finally {
-      setIsDeleting(false);
-      setDeleteId(null);
-    }
+    deleteMutation.mutate(deleteId);
   };
 
   // Summary KPIs for selected date range (counting only latest revised version per family)
@@ -267,7 +253,7 @@ export default function ManageQuotationsPage() {
               variant="outline"
               size="icon"
               className="h-9 w-9 cursor-pointer"
-              onClick={fetchQuotations}
+              onClick={() => void quotationsQuery.refetch()}
               title="Refresh"
             >
               <RefreshCw className="w-4 h-4 text-slate-600" />

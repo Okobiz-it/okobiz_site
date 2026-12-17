@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { ArrowLeft, Save, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,27 +32,48 @@ const LEAD_STAGE_OPTIONS: { code: FunnelStageCode; label: string }[] = [
 export default function CustomerBasicProfilePage() {
   const params = useParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const id = String(params?.id || "");
 
   const [customer, setCustomer] = useState<CrmCustomer | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
-  const loadCustomer = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/crm/customers/${encodeURIComponent(id)}`);
-      const data = await res.json();
-      if (data.success) setCustomer(data.data);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  const customerQuery = useQuery({
+    queryKey: queryKeys.crm.customer(id),
+    queryFn: () =>
+      apiJson<{ success: boolean; data: CrmCustomer }>(
+        `/api/crm/customers/${encodeURIComponent(id)}`
+      ),
+    enabled: Boolean(id),
+  });
 
   useEffect(() => {
-    loadCustomer();
-  }, [loadCustomer]);
+    if (customerQuery.data?.data) {
+      setCustomer(customerQuery.data.data);
+    }
+  }, [customerQuery.data]);
+
+  const loading = customerQuery.isLoading;
+
+  const saveMutation = useMutation({
+    mutationFn: (body: CrmCustomer) =>
+      apiJson<{ success: boolean; data: CrmCustomer }>(
+        `/api/crm/customers/${encodeURIComponent(id)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      ),
+    onSuccess: (data) => {
+      toast.success("Customer profile saved");
+      setCustomer(data.data);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.all });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to save customer profile");
+    },
+  });
+  const saving = saveMutation.isPending;
 
   const basicAddressValue =
     customer?.address || customer?.addresses?.[0]?.address_line_1 || "";
@@ -81,25 +104,9 @@ export default function CustomerBasicProfilePage() {
     setCustomer({ ...customer, city: value, addresses: existing });
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!customer) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/crm/customers/${encodeURIComponent(id)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(customer),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success("Customer profile saved");
-        setCustomer(data.data);
-      } else {
-        toast.error(data.error || "Failed to save customer profile");
-      }
-    } finally {
-      setSaving(false);
-    }
+    saveMutation.mutate(customer);
   };
 
   if (loading) {

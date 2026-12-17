@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Send, Check, Loader2 } from "lucide-react";
 import { applyForJob } from "@/lib/api";
@@ -28,38 +29,12 @@ export default function JobApplicationSidebar({
   const [applicantNoticePeriod, setApplicantNoticePeriod] = useState("");
   const [applicantCoverNote, setApplicantCoverNote] = useState("");
 
-  const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  const handleSubmitApplication = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!applicantName.trim() || !applicantEmail.trim() || !applicantPhone.trim() || !applicantResumeUrl.trim()) {
-      setSubmitError("Please fill out all mandatory fields marked with an asterisk (*).");
-      return;
-    }
-
-    setSubmitting(true);
-    setSubmitError("");
-
-    try {
-      const res = await applyForJob({
-        jobId,
-        jobTitle,
-        name: applicantName.trim(),
-        email: applicantEmail.trim(),
-        phone: applicantPhone.trim(),
-        resumeUrl: applicantResumeUrl.trim(),
-        portfolioUrl: applicantPortfolio.trim(),
-        githubUrl: applicantGithub.trim(),
-        linkedinUrl: applicantLinkedin.trim(),
-        experienceYears: applicantExperience.trim(),
-        currentCompany: applicantCurrentCompany.trim(),
-        expectedSalary: applicantExpectedSalary.trim(),
-        noticePeriod: applicantNoticePeriod.trim(),
-        coverNote: applicantCoverNote.trim(),
-      });
-
+  const applyMutation = useMutation({
+    mutationFn: (payload: Parameters<typeof applyForJob>[0]) => applyForJob(payload),
+    onSuccess: (res) => {
       if (res.success) {
         setSubmitSuccess(true);
         setApplicantName("");
@@ -77,12 +52,38 @@ export default function JobApplicationSidebar({
       } else {
         setSubmitError(res.message || "Failed to submit application. Please try again.");
       }
-    } catch (err: unknown) {
+    },
+    onError: (err: unknown) => {
       const message = err instanceof Error ? err.message : undefined;
       setSubmitError(message || "Something went wrong. Please try again or email us directly.");
-    } finally {
-      setSubmitting(false);
+    },
+  });
+  const submitting = applyMutation.isPending;
+
+  const handleSubmitApplication = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!applicantName.trim() || !applicantEmail.trim() || !applicantPhone.trim() || !applicantResumeUrl.trim()) {
+      setSubmitError("Please fill out all mandatory fields marked with an asterisk (*).");
+      return;
     }
+
+    setSubmitError("");
+    applyMutation.mutate({
+      jobId,
+      jobTitle,
+      name: applicantName.trim(),
+      email: applicantEmail.trim(),
+      phone: applicantPhone.trim(),
+      resumeUrl: applicantResumeUrl.trim(),
+      portfolioUrl: applicantPortfolio.trim(),
+      githubUrl: applicantGithub.trim(),
+      linkedinUrl: applicantLinkedin.trim(),
+      experienceYears: applicantExperience.trim(),
+      currentCompany: applicantCurrentCompany.trim(),
+      expectedSalary: applicantExpectedSalary.trim(),
+      noticePeriod: applicantNoticePeriod.trim(),
+      coverNote: applicantCoverNote.trim(),
+    });
   };
 
   return (

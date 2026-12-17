@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import { ThemeProvider } from "@/context/ThemeContext";
+import QueryProvider from "@/components/QueryProvider";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -85,10 +86,12 @@ export default function RootLayout({
       </head>
       <body className="antialiased min-h-screen flex flex-col font-sans transition-colors duration-200">
         <ThemeProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <WhatsAppFloat />
+          <QueryProvider>
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <WhatsAppFloat />
+          </QueryProvider>
         </ThemeProvider>
       </body>
     </html>

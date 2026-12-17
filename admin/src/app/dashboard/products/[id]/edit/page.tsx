@@ -1,36 +1,32 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ProductForm } from "@/components/products/ProductForm";
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
+import { apiJson, queryKeys } from "@/lib/query-client";
 
 export default function EditProductPage() {
   const params = useParams();
-  const router = useRouter();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const id = String(params.id || "");
 
-  useEffect(() => {
-    if (!params.id) return;
-    setLoading(true);
-    fetch(`/api/products/${params.id}`)
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success && resData.data) {
-          setData(resData.data);
-        } else {
-          setError(resData.message || "Product not found");
-        }
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err.message || "Failed to load product");
-        setLoading(false);
-      });
-  }, [params.id]);
+  const productQuery = useQuery({
+    queryKey: queryKeys.cms.product(id),
+    queryFn: async () => {
+      const resData = await apiJson<{ success: boolean; data?: any; message?: string }>(
+        `/api/products/${encodeURIComponent(id)}`
+      );
+      if (!resData.data) throw new Error(resData.message || "Product not found");
+      return resData.data;
+    },
+    enabled: Boolean(id),
+  });
+
+  const data = productQuery.data;
+  const loading = productQuery.isLoading;
+  const error = productQuery.error instanceof Error ? productQuery.error.message : null;
 
   if (loading) {
     return (

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Settings,
   Save,
@@ -26,6 +28,7 @@ import { getClientUrl } from "@/lib/clientUrl";
 
 export default function SettingsPage() {
   const clientUrl = getClientUrl();
+  const queryClient = useQueryClient();
   const [settings, setSettings] = useState<any>({
     siteName: "okobiz",
     contactPhone: "01973-590937",
@@ -39,40 +42,38 @@ export default function SettingsPage() {
       yearsOfExcellence: "6+",
     },
   });
-  const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.cms.settings(),
+    queryFn: () => apiJson<{ success: boolean; data: any }>("/api/settings"),
+  });
+
   useEffect(() => {
-    fetch("/api/settings")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && data.data) {
-          setSettings(data.data);
-        }
-      })
-      .catch((err) => console.warn("Failed to load settings:", err));
-  }, []);
+    if (settingsQuery.data?.data) {
+      setSettings(settingsQuery.data.data);
+    }
+  }, [settingsQuery.data]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSavedNotice(false);
-
-    try {
-      const res = await fetch("/api/settings", {
+  const saveMutation = useMutation({
+    mutationFn: (body: any) =>
+      apiJson("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
-      });
-      if (res.ok) {
-        setSavedNotice(true);
-        setTimeout(() => setSavedNotice(false), 4000);
-      }
-    } catch (e) {
-      console.error("Save settings error:", e);
-    } finally {
-      setSaving(false);
-    }
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 4000);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.settings() });
+    },
+  });
+  const saving = saveMutation.isPending;
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavedNotice(false);
+    saveMutation.mutate(settings);
   };
 
   const cleanPhone = (settings.whatsappNumber || "+8801973590937").replace(/[^0-9]/g, "");

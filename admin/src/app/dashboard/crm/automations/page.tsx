@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Bot, Play, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,46 +21,54 @@ const CATEGORIES: ("ALL" | CrmAutomationJob["category"])[] = [
 ];
 
 export default function CrmSalesMachineAutomationsPage() {
-  const [jobs, setJobs] = useState<CrmAutomationJob[]>([]);
+  const queryClient = useQueryClient();
   const [selectedCat, setSelectedCat] = useState<"ALL" | CrmAutomationJob["category"]>("ALL");
   const [runningJob, setRunningJob] = useState<number | null>(null);
 
-  const loadJobs = async () => {
-    const res = await fetch("/api/crm/automations");
-    const data = await res.json();
-    if (data.success) setJobs(data.data || []);
-  };
+  const jobsQuery = useQuery({
+    queryKey: queryKeys.crm.automations(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmAutomationJob[] }>("/api/crm/automations"),
+  });
+  const jobs = jobsQuery.data?.data ?? [];
 
-  useEffect(() => {
-    loadJobs();
-  }, []);
+  const toggleMutation = useMutation({
+    mutationFn: (job: CrmAutomationJob) =>
+      apiJson("/api/crm/automations", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ _id: job._id, is_enabled: !job.is_enabled }),
+      }),
+    onSuccess: (_data, job) => {
+      toast.success(`Job #${job.job_number} ${!job.is_enabled ? "enabled" : "paused"}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.automations() });
+    },
+  });
 
-  const toggleJob = async (job: CrmAutomationJob) => {
-    await fetch("/api/crm/automations", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ _id: job._id, is_enabled: !job.is_enabled }),
-    });
-    toast.success(`Job #${job.job_number} ${!job.is_enabled ? "enabled" : "paused"}`);
-    loadJobs();
-  };
-
-  const runJobNow = async (job: CrmAutomationJob) => {
-    setRunningJob(job.job_number);
-    try {
-      const res = await fetch("/api/crm/automations", {
+  const runMutation = useMutation({
+    mutationFn: (jobNumber: number) =>
+      apiJson<{ success: boolean; summary?: string }>("/api/crm/automations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ job_number: job.job_number }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success(data.summary || `Executed Job #${job.job_number}`);
-        loadJobs();
-      }
-    } finally {
+        body: JSON.stringify({ job_number: jobNumber }),
+      }),
+    onMutate: (jobNumber) => {
+      setRunningJob(jobNumber);
+    },
+    onSuccess: (data, jobNumber) => {
+      toast.success(data.summary || `Executed Job #${jobNumber}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.automations() });
+    },
+    onSettled: () => {
       setRunningJob(null);
-    }
+    },
+  });
+
+  const toggleJob = (job: CrmAutomationJob) => {
+    toggleMutation.mutate(job);
+  };
+
+  const runJobNow = (job: CrmAutomationJob) => {
+    runMutation.mutate(job.job_number);
   };
 
   const visibleJobs = jobs.filter((j) => selectedCat === "ALL" || j.category === selectedCat);

@@ -1,65 +1,51 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { QuotationForm } from "@/components/quotation/quotation-form";
 import { BillForm } from "@/components/quotation/bill-form";
 import { RefreshCw, ArrowLeft, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getDocId, getNextRevisionRefNo } from "@/lib/quotation-revisions";
+import { apiJson } from "@/lib/query-client";
 
 export default function ReviseQuotationPage() {
   const params = useParams();
   const router = useRouter();
-  const [sourceDoc, setSourceDoc] = useState<any>(null);
-  const [revisedData, setRevisedData] = useState<any>(null);
-  const [alreadyRevised, setAlreadyRevised] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const rawId = params.id as string;
   const quoteId = rawId ? decodeURIComponent(rawId).trim() : "";
 
-  useEffect(() => {
-    if (!quoteId) return;
-    setLoading(true);
-    setError(null);
+  const reviseQuery = useQuery({
+    queryKey: ["quotations", "revise", quoteId],
+    queryFn: async () => {
+      const resData = await apiJson<{ success: boolean; data: any }>(
+        `/api/quotations/${encodeURIComponent(quoteId)}`
+      );
+      const doc = resData.data;
+      const docType = doc.doc_type === "BILL" ? "BILL" : "QUOTATION";
+      let sameTypeDocs: any[] = [];
+      try {
+        const listJson = await apiJson<{ success: boolean; data?: any[] }>(
+          `/api/quotations?doc_type=${docType}`
+        );
+        if (Array.isArray(listJson.data)) sameTypeDocs = listJson.data;
+      } catch {}
 
-    fetch(`/api/quotations/${encodeURIComponent(quoteId)}`)
-      .then((res) => res.json())
-      .then(async (resData) => {
-        if (!resData.success || !resData.data) {
-          setError(resData.message || "Failed to load document details");
-          return;
-        }
+      const docId = getDocId(doc);
+      const matchedInList = sameTypeDocs.find((item) => getDocId(item) === docId);
+      const isSuperseded = Boolean(doc.is_revised || matchedInList?.is_revised);
+      if (isSuperseded) {
+        return { sourceDoc: doc, revisedData: null, alreadyRevised: true };
+      }
 
-        const doc = resData.data;
-        setSourceDoc(doc);
-
-        const docType = doc.doc_type === "BILL" ? "BILL" : "QUOTATION";
-        let sameTypeDocs: any[] = [];
-        try {
-          const listRes = await fetch(`/api/quotations?doc_type=${docType}`);
-          const listJson = await listRes.json();
-          if (listJson.success && Array.isArray(listJson.data)) {
-            sameTypeDocs = listJson.data;
-          }
-        } catch {}
-
-        const docId = getDocId(doc);
-        const matchedInList = sameTypeDocs.find((item) => getDocId(item) === docId);
-        const isSuperseded = Boolean(doc.is_revised || matchedInList?.is_revised);
-
-        if (isSuperseded) {
-          setAlreadyRevised(true);
-          return;
-        }
-
-        const nextRefNo = getNextRevisionRefNo(doc.ref_no || "", sameTypeDocs);
-        const todayYmd = new Date().toISOString().split("T")[0];
-
-        // Prepare clean revision seed copying all domain details with the new -R{n} reference
-        setRevisedData({
+      const nextRefNo = getNextRevisionRefNo(doc.ref_no || "", sameTypeDocs);
+      const todayYmd = new Date().toISOString().split("T")[0];
+      return {
+        sourceDoc: doc,
+        alreadyRevised: false,
+        revisedData: {
           ...doc,
           _id: undefined,
           id: undefined,
@@ -68,13 +54,17 @@ export default function ReviseQuotationPage() {
           parent_id: docId,
           ref_no: nextRefNo,
           quote_date: todayYmd,
-        });
-      })
-      .catch((err) => {
-        setError(err.message || "Failed to load document for revision");
-      })
-      .finally(() => setLoading(false));
-  }, [quoteId]);
+        },
+      };
+    },
+    enabled: Boolean(quoteId),
+  });
+
+  const sourceDoc = reviseQuery.data?.sourceDoc ?? null;
+  const revisedData = reviseQuery.data?.revisedData ?? null;
+  const alreadyRevised = reviseQuery.data?.alreadyRevised ?? false;
+  const loading = reviseQuery.isLoading;
+  const error = reviseQuery.error instanceof Error ? reviseQuery.error.message : null;
 
   if (loading) {
     return (

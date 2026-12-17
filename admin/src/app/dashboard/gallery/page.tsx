@@ -1,13 +1,14 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Plus, Edit2, Trash2, Search, ImageIcon, X, Image as PhotoIcon, Check, UploadCloud } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 
 export default function GalleryAdminPage() {
-  const [items, setItems] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [modalOpen, setModalOpen] = useState(false);
@@ -31,20 +32,34 @@ export default function GalleryAdminPage() {
     "Achievements"
   ];
 
-  const fetchGallery = async () => {
-    try {
-      const res = await fetch("/api/gallery");
-      const data = await res.json();
-      if (data.success) setItems(data.data);
-    } catch (e) {
-    } finally {
-      setLoading(false);
-    }
-  };
+  const galleryQuery = useQuery({
+    queryKey: queryKeys.cms.gallery(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/gallery"),
+  });
+  const items = galleryQuery.data?.data ?? [];
+  const loading = galleryQuery.isLoading;
 
-  useEffect(() => {
-    fetchGallery();
-  }, []);
+  const saveMutation = useMutation({
+    mutationFn: (payload: { isEdit: boolean; body: Record<string, unknown> }) =>
+      apiJson("/api/gallery", {
+        method: payload.isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload.body),
+      }),
+    onSuccess: (_data, vars) => {
+      setModalOpen(false);
+      toast.success(vars.isEdit ? "Gallery photo updated" : "Gallery photo added");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.gallery() });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/gallery?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("Gallery photo deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.gallery() });
+    },
+  });
 
   const openCreate = () => {
     setEditItem(null);
@@ -100,29 +115,17 @@ export default function GalleryAdminPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.imageUrl) {
-      alert("Please upload or provide an image URL");
+      toast.error("Please upload or provide an image URL");
       return;
     }
-
-    if (editItem) {
-      await fetch("/api/gallery", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ _id: editItem._id, ...form }),
-      });
-    } else {
-      await fetch("/api/gallery", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-    }
-
-    setModalOpen(false);
-    fetchGallery();
+    saveMutation.mutate(
+      editItem
+        ? { isEdit: true, body: { _id: editItem._id, ...form } }
+        : { isEdit: false, body: form }
+    );
   };
 
   const handleDelete = async (id: string) => {
@@ -133,9 +136,7 @@ export default function GalleryAdminPage() {
       variant: "danger",
     });
     if (!ok) return;
-    await fetch(`/api/gallery?id=${id}`, { method: "DELETE" });
-    toast.warning("Gallery photo deleted");
-    fetchGallery();
+    deleteMutation.mutate(id);
   };
 
   const filtered = items.filter((it) => {

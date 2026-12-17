@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
 import Link from "next/link";
 import {
   Briefcase,
@@ -44,6 +46,7 @@ interface PortfolioFormProps {
 
 export function PortfolioForm({ initialData, isEdit = false }: PortfolioFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<PortfolioFormData>(DEFAULT_FORM);
   const [saving, setSaving] = useState(false);
 
@@ -177,6 +180,9 @@ export function PortfolioForm({ initialData, isEdit = false }: PortfolioFormProp
       }
 
       toast.success(isEdit ? "Project updated successfully!" : "Project created successfully!");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.portfolio() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+      if (form._id) void queryClient.invalidateQueries({ queryKey: queryKeys.cms.portfolioItem(String(form._id)) });
       router.push("/dashboard/portfolio");
       router.refresh();
     } catch (err: any) {

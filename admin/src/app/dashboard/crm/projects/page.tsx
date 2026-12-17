@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   FolderKanban,
   Calendar,
@@ -45,26 +47,17 @@ function getDeliveryStageBadgeClass(stage: ProjectDeliveryStage): string {
 }
 
 export default function CrmProjectsDeliveryPage() {
-  const [projects, setProjects] = useState<CrmProject[]>([]);
+  const queryClient = useQueryClient();
   const [stageFilter, setStageFilter] = useState<ProjectDeliveryStage | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [loading, setLoading] = useState(true);
 
-  const loadProjects = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/crm/projects");
-      const data = await res.json();
-      if (data.success) setProjects(data.data || []);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadProjects();
-  }, [loadProjects]);
+  const projectsQuery = useQuery({
+    queryKey: queryKeys.crm.projects(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmProject[] }>("/api/crm/projects"),
+  });
+  const projects = projectsQuery.data?.data ?? [];
+  const loading = projectsQuery.isLoading;
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -87,27 +80,37 @@ export default function CrmProjectsDeliveryPage() {
     [filteredProjects, currentPage]
   );
 
-  const updateProject = async (
+  const updateProjectMutation = useMutation({
+    mutationFn: ({
+      project,
+      updates,
+    }: {
+      project: CrmProject;
+      updates: Partial<
+        Pick<CrmProject, "delivery_stage" | "assigned_team" | "target_delivery_date" | "notes">
+      >;
+    }) =>
+      apiJson("/api/crm/projects", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ _id: project._id || project.id, ...updates }),
+      }),
+    onSuccess: (_data, { project }) => {
+      toast.success(`Project "${project.project_name}" updated`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.projects() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update project");
+    },
+  });
+
+  const updateProject = (
     project: CrmProject,
     updates: Partial<
       Pick<CrmProject, "delivery_stage" | "assigned_team" | "target_delivery_date" | "notes">
     >
   ) => {
-    const res = await fetch("/api/crm/projects", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        _id: project._id || project.id,
-        ...updates,
-      }),
-    });
-    const data = await res.json();
-    if (data.success) {
-      toast.success(`Project "${project.project_name}" updated`);
-      loadProjects();
-    } else {
-      toast.error(data.error || "Failed to update project");
-    }
+    updateProjectMutation.mutate({ project, updates });
   };
 
   const totalProjectValue = useMemo(

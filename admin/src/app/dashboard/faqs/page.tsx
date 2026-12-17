@@ -1,13 +1,14 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Plus, Edit2, Trash2, HelpCircle, X } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 
 export default function FaqsPage() {
-  const [faqs, setFaqs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState<any>(null);
   const [form, setForm] = useState({
@@ -17,19 +18,34 @@ export default function FaqsPage() {
     order: 1,
   });
 
-  const fetchFaqs = async () => {
-    try {
-      const res = await fetch("/api/faqs");
-      const data = await res.json();
-      if (data.success) setFaqs(data.data);
-    } catch (e) {} finally {
-      setLoading(false);
-    }
-  };
+  const faqsQuery = useQuery({
+    queryKey: queryKeys.cms.faqs(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/faqs"),
+  });
+  const faqs = faqsQuery.data?.data ?? [];
+  const loading = faqsQuery.isLoading;
 
-  useEffect(() => {
-    fetchFaqs();
-  }, []);
+  const saveMutation = useMutation({
+    mutationFn: (payload: { isEdit: boolean; body: Record<string, unknown> }) =>
+      apiJson("/api/faqs", {
+        method: payload.isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload.body),
+      }),
+    onSuccess: (_data, vars) => {
+      setModalOpen(false);
+      toast.success(vars.isEdit ? "FAQ updated" : "FAQ created");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.faqs() });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/faqs?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("FAQ deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.faqs() });
+    },
+  });
 
   const openCreate = () => {
     setEditItem(null);
@@ -53,23 +69,13 @@ export default function FaqsPage() {
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editItem) {
-      await fetch("/api/faqs", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ _id: editItem._id, ...form }),
-      });
-    } else {
-      await fetch("/api/faqs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-    }
-    setModalOpen(false);
-    fetchFaqs();
+    saveMutation.mutate(
+      editItem
+        ? { isEdit: true, body: { _id: editItem._id, ...form } }
+        : { isEdit: false, body: form }
+    );
   };
 
   const handleDelete = async (id: string) => {
@@ -80,9 +86,7 @@ export default function FaqsPage() {
       variant: "danger",
     });
     if (!ok) return;
-    await fetch(`/api/faqs?id=${id}`, { method: "DELETE" });
-    toast.warning("FAQ deleted");
-    fetchFaqs();
+    deleteMutation.mutate(id);
   };
 
   return (

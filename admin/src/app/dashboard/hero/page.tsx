@@ -1,12 +1,13 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Plus, Edit2, Trash2, Sliders, Check, X, Image as ImageIcon, ArrowRight, UploadCloud } from "lucide-react";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 
 export default function HeroSlidesPage() {
-  const [slides, setSlides] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState<any>(null);
   const [form, setForm] = useState({
@@ -19,19 +20,36 @@ export default function HeroSlidesPage() {
   });
   const [uploading, setUploading] = useState(false);
 
-  const fetchSlides = async () => {
-    try {
-      const res = await fetch("/api/hero");
-      const data = await res.json();
-      if (data.success) setSlides(data.data);
-    } catch (e) {} finally {
-      setLoading(false);
-    }
-  };
+  const heroQuery = useQuery({
+    queryKey: queryKeys.cms.hero(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/hero"),
+  });
+  const slides = heroQuery.data?.data ?? [];
+  const loading = heroQuery.isLoading;
 
-  useEffect(() => {
-    fetchSlides();
-  }, []);
+  const saveMutation = useMutation({
+    mutationFn: (payload: { isEdit: boolean; body: Record<string, unknown> }) =>
+      apiJson("/api/hero", {
+        method: payload.isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload.body),
+      }),
+    onSuccess: (_data, vars) => {
+      setModalOpen(false);
+      toast.success(vars.isEdit ? "Hero slide updated" : "Hero slide added");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.hero() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/hero?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("Hero slide deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.hero() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+  });
 
   const openCreate = () => {
     setEditItem(null);
@@ -84,23 +102,13 @@ export default function HeroSlidesPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editItem) {
-      await fetch("/api/hero", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ _id: editItem._id, ...form }),
-      });
-    } else {
-      await fetch("/api/hero", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-    }
-    setModalOpen(false);
-    fetchSlides();
+    saveMutation.mutate(
+      editItem
+        ? { isEdit: true, body: { _id: editItem._id, ...form } }
+        : { isEdit: false, body: form }
+    );
   };
 
   const handleDelete = async (id: string) => {
@@ -111,9 +119,7 @@ export default function HeroSlidesPage() {
       variant: "danger",
     });
     if (!ok) return;
-    await fetch(`/api/hero?id=${id}`, { method: "DELETE" });
-    toast.warning("Hero slide deleted");
-    fetchSlides();
+    deleteMutation.mutate(id);
   };
 
   return (

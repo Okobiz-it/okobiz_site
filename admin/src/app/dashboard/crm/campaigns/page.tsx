@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Megaphone, Plus, Trash2, Pause, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +13,7 @@ import { CrmCampaign, FUNNEL_STAGES, FunnelStageCode } from "@/types/crm";
 import { CrmPageHeader } from "@/components/crm/crm-ui";
 
 export default function CrmPromotionalCampaignsPage() {
-  const [campaigns, setCampaigns] = useState<CrmCampaign[]>([]);
+  const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -25,15 +27,38 @@ export default function CrmPromotionalCampaignsPage() {
     owner_salesman_name: "Rafiqul Hasan",
   });
 
-  const loadAll = async () => {
-    const res = await fetch("/api/crm/campaigns");
-    const data = await res.json();
-    if (data.success) setCampaigns(data.data || []);
-  };
+  const campaignsQuery = useQuery({
+    queryKey: queryKeys.crm.campaigns(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmCampaign[] }>("/api/crm/campaigns"),
+  });
+  const campaigns = campaignsQuery.data?.data ?? [];
 
-  useEffect(() => {
-    loadAll();
-  }, []);
+  const createMutation = useMutation({
+    mutationFn: (body: typeof form) =>
+      apiJson("/api/crm/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      toast.success("Promotional campaign launched");
+      setShowModal(false);
+      setForm((prev) => ({ ...prev, name: "", offer_summary: "" }));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.campaigns() });
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, status }: { id: unknown; status: string }) =>
+      apiJson("/api/crm/campaigns", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ _id: id, status }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.campaigns() });
+    },
+  });
 
   const toggleStage = (code: FunnelStageCode) => {
     setForm((p) => ({
@@ -44,29 +69,13 @@ export default function CrmPromotionalCampaignsPage() {
     }));
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch("/api/crm/campaigns", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    if ((await res.json()).success) {
-      toast.success("Promotional campaign launched");
-      setShowModal(false);
-      setForm({ ...form, name: "", offer_summary: "" });
-      loadAll();
-    }
+    createMutation.mutate(form);
   };
 
-  const toggleStatus = async (c: CrmCampaign) => {
-    const next = c.status === "Active" ? "Paused" : "Active";
-    await fetch("/api/crm/campaigns", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ _id: c._id, status: next }),
-    });
-    loadAll();
+  const toggleStatus = (c: CrmCampaign) => {
+    toggleMutation.mutate({ id: c._id, status: c.status === "Active" ? "Paused" : "Active" });
   };
 
   return (
@@ -108,7 +117,7 @@ export default function CrmPromotionalCampaignsPage() {
                       className="h-7 w-7 text-slate-400 hover:text-red-600 cursor-pointer"
                       onClick={async () => {
                         await fetch(`/api/crm/campaigns?id=${encodeURIComponent(String(c._id))}`, { method: "DELETE" });
-                        loadAll();
+                        void queryClient.invalidateQueries({ queryKey: queryKeys.crm.campaigns() });
                       }}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

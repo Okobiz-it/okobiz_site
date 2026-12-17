@@ -1,36 +1,48 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { MessageSquare, Trash2, Mail, Phone, Clock, CheckCircle2, AlertCircle, X } from "lucide-react";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 
 export default function InquiriesPage() {
-  const [inquiries, setInquiries] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<string>("all");
   const [selectedInquiry, setSelectedInquiry] = useState<any>(null);
 
-  const fetchInquiries = async () => {
-    try {
-      const res = await fetch("/api/inquiries");
-      const data = await res.json();
-      if (data.success) setInquiries(data.data);
-    } catch (e) {} finally {
-      setLoading(false);
-    }
-  };
+  const inquiriesQuery = useQuery({
+    queryKey: queryKeys.cms.inquiries(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/inquiries"),
+  });
+  const inquiries = inquiriesQuery.data?.data ?? [];
+  const loading = inquiriesQuery.isLoading;
 
-  useEffect(() => {
-    fetchInquiries();
-  }, []);
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      apiJson("/api/inquiries", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ _id: id, status }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.inquiries() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+  });
 
-  const handleStatusChange = async (id: string, status: string) => {
-    await fetch("/api/inquiries", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ _id: id, status }),
-    });
-    fetchInquiries();
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/inquiries?id=${id}`, { method: "DELETE" }),
+    onSuccess: (_data, id) => {
+      if (selectedInquiry && selectedInquiry._id === id) setSelectedInquiry(null);
+      toast.warning("Customer inquiry deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.inquiries() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+  });
+
+  const handleStatusChange = (id: string, status: string) => {
+    statusMutation.mutate({ id, status });
   };
 
   const handleDelete = async (id: string) => {
@@ -41,10 +53,7 @@ export default function InquiriesPage() {
       variant: "danger",
     });
     if (!ok) return;
-    await fetch(`/api/inquiries?id=${id}`, { method: "DELETE" });
-    if (selectedInquiry && selectedInquiry._id === id) setSelectedInquiry(null);
-    toast.warning("Customer inquiry deleted");
-    fetchInquiries();
+    deleteMutation.mutate(id);
   };
 
   const filtered = inquiries.filter(i => filter === "all" || i.status === filter);

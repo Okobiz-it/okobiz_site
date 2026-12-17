@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   Edit2,
   Server,
@@ -22,64 +24,61 @@ import { getClientLink } from "@/lib/clientUrl";
 import { toast } from "@/lib/toast";
 
 export default function ServicesPage() {
-  const [services, setServices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  const fetchServices = async () => {
-    try {
-      const res = await fetch("/api/services?all=true");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setServices(data.data);
-      }
-    } catch (e) {
-      console.error("Failed to fetch services:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const servicesQuery = useQuery({
+    queryKey: queryKeys.cms.services(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/services?all=true"),
+  });
+  const services = Array.isArray(servicesQuery.data?.data) ? servicesQuery.data.data : [];
+  const loading = servicesQuery.isLoading;
 
-  useEffect(() => {
-    fetchServices();
-  }, []);
-
-  const handleToggleActive = async (srv: any) => {
-    const newActive = srv.isActive === false ? true : false;
-    setTogglingId(srv._id);
-
-    // Optimistic update
-    setServices((prev) =>
-      prev.map((s) => (s._id === srv._id ? { ...s, isActive: newActive } : s))
-    );
-
-    try {
-      const res = await fetch("/api/services", {
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      apiJson("/api/services", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          _id: srv._id,
-          isActive: newActive
-        })
-      });
-      const json = await res.json();
-      if (!json.success) {
-        throw new Error(json.message || "Failed to update visibility");
+        body: JSON.stringify({ _id: id, isActive }),
+      }),
+    onMutate: async ({ id, isActive }) => {
+      setTogglingId(id);
+      await queryClient.cancelQueries({ queryKey: queryKeys.cms.services() });
+      const prev = queryClient.getQueryData<{ success: boolean; data: any[] }>(queryKeys.cms.services());
+      if (prev?.data) {
+        queryClient.setQueryData(queryKeys.cms.services(), {
+          ...prev,
+          data: prev.data.map((s) => (s._id === id ? { ...s, isActive } : s)),
+        });
       }
-      toast.success(
-        newActive
-          ? `"${srv.title}" is now LIVE on client site.`
-          : `"${srv.title}" is now HIDDEN from client site.`
-      );
-    } catch (err: any) {
-      // Revert optimistic update
-      setServices((prev) =>
-        prev.map((s) => (s._id === srv._id ? { ...s, isActive: !newActive } : s))
-      );
-      toast.error(err.message || "Failed to update service status");
-    } finally {
+      return { prev };
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(queryKeys.cms.services(), ctx.prev);
+      toast.error(err instanceof Error ? err.message : "Failed to update service status");
+    },
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.services() });
+    },
+    onSettled: () => {
       setTogglingId(null);
-    }
+    },
+  });
+
+  const handleToggleActive = (srv: any) => {
+    const newActive = srv.isActive === false ? true : false;
+    toggleMutation.mutate(
+      { id: srv._id, isActive: newActive },
+      {
+        onSuccess: () => {
+          toast.success(
+            newActive
+              ? `"${srv.title}" is now LIVE on client site.`
+              : `"${srv.title}" is now HIDDEN from client site.`
+          );
+        },
+      }
+    );
   };
 
   return (
@@ -115,7 +114,7 @@ export default function ServicesPage() {
           <p className="font-semibold text-white">Initializing Services...</p>
           <p className="text-xs text-gray-500 mt-1 mb-5">Please refresh the page to populate the 6 standard core services.</p>
           <button
-            onClick={fetchServices}
+            onClick={() => void servicesQuery.refetch()}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] bg-[#3368B2] text-white text-xs font-bold cursor-pointer"
           >
             Refresh Services

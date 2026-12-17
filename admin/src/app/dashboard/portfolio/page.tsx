@@ -1,7 +1,9 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useState, useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 import {
@@ -32,8 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 const ITEMS_PER_PAGE = 12;
 
 export default function PortfolioThemesPage() {
-  const [themes, setThemes] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -44,49 +45,65 @@ export default function PortfolioThemesPage() {
     pdfUrl: "/assets/okobiz_profile-DvU1SuUS.pdf",
     badge: "",
   });
-  const [loadingPdf, setLoadingPdf] = useState(true);
   const [uploadingPdf, setUploadingPdf] = useState(false);
-  const [savingPdf, setSavingPdf] = useState(false);
   const [pdfSavedSuccess, setPdfSavedSuccess] = useState(false);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
-  const fetchThemes = async () => {
-    try {
-      const res = await fetch("/api/themes");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setThemes(data.data);
-      }
-    } catch (e) {
-      console.warn("Failed to fetch themes:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const themesQuery = useQuery({
+    queryKey: queryKeys.cms.portfolio(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/themes"),
+  });
 
-  const fetchPdfSettings = async () => {
-    try {
-      const res = await fetch("/api/portfolio-pdf");
-      const data = await res.json();
-      if (data.success && data.data) {
-        setPdfForm({
-          heading: data.data.heading || "okobiz Official Profile & Credentials 2024",
-          subheading: data.data.subheading || "Corporate capabilities brochure, technology stack & verified client references • PDF (2.8 MB)",
-          pdfUrl: data.data.pdfUrl || "/assets/okobiz_profile-DvU1SuUS.pdf",
-          badge: data.data.badge || "",
-        });
-      }
-    } catch (e) {
-      console.warn("Failed to fetch portfolio PDF settings:", e);
-    } finally {
-      setLoadingPdf(false);
-    }
-  };
+  const pdfQuery = useQuery({
+    queryKey: ["cms", "portfolio-pdf"],
+    queryFn: () => apiJson<{ success: boolean; data: any }>("/api/portfolio-pdf"),
+  });
+
+  const themes = Array.isArray(themesQuery.data?.data) ? themesQuery.data.data : [];
+  const loading = themesQuery.isLoading;
+  const loadingPdf = pdfQuery.isLoading;
 
   useEffect(() => {
-    fetchThemes();
-    fetchPdfSettings();
-  }, []);
+    const d = pdfQuery.data?.data;
+    if (d) {
+      setPdfForm({
+        heading: d.heading || "okobiz Official Profile & Credentials 2024",
+        subheading: d.subheading || "Corporate capabilities brochure, technology stack & verified client references • PDF (2.8 MB)",
+        pdfUrl: d.pdfUrl || "/assets/okobiz_profile-DvU1SuUS.pdf",
+        badge: d.badge || "",
+      });
+    }
+  }, [pdfQuery.data]);
+
+  const savePdfMutation = useMutation({
+    mutationFn: (body: typeof pdfForm) =>
+      apiJson("/api/portfolio-pdf", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      setPdfSavedSuccess(true);
+      setTimeout(() => setPdfSavedSuccess(false), 5000);
+      void queryClient.invalidateQueries({ queryKey: ["cms", "portfolio-pdf"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to save portfolio PDF settings.");
+    },
+  });
+  const savingPdf = savePdfMutation.isPending;
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/themes?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("Project deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.portfolio() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+    onError: () => {
+      toast.error("Failed to delete project");
+    },
+  });
 
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -127,31 +144,10 @@ export default function PortfolioThemesPage() {
     }
   };
 
-  const handleSavePdf = async (e: React.FormEvent) => {
+  const handleSavePdf = (e: React.FormEvent) => {
     e.preventDefault();
-    setSavingPdf(true);
     setPdfSavedSuccess(false);
-
-    try {
-      const res = await fetch("/api/portfolio-pdf", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pdfForm),
-      });
-      const data = await res.json();
-
-      if (data.success) {
-        setPdfSavedSuccess(true);
-        setTimeout(() => setPdfSavedSuccess(false), 5000);
-      } else {
-        alert(data.message || "Failed to save portfolio PDF settings.");
-      }
-    } catch (err) {
-      console.error("PDF settings save error:", err);
-      alert("Failed to save PDF settings.");
-    } finally {
-      setSavingPdf(false);
-    }
+    savePdfMutation.mutate(pdfForm);
   };
 
   const handleDelete = async (id: string) => {
@@ -162,14 +158,7 @@ export default function PortfolioThemesPage() {
       variant: "danger",
     });
     if (!ok) return;
-    try {
-      await fetch(`/api/themes?id=${id}`, { method: "DELETE" });
-      toast.warning("Project deleted");
-      fetchThemes();
-    } catch (err) {
-      console.error("Failed to delete project:", err);
-      toast.error("Failed to delete project");
-    }
+    deleteMutation.mutate(id);
   };
 
   const filtered = themes.filter(

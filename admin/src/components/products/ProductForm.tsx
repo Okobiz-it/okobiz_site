@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
 import Link from "next/link";
 import {
   Package,
@@ -33,6 +35,7 @@ interface ProductFormProps {
 
 export function ProductForm({ initialData, isEdit = false }: ProductFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<ProductFormState>(DEFAULT_PRODUCT_FORM);
   const [saving, setSaving] = useState(false);
   const [slugError, setSlugError] = useState("");
@@ -211,6 +214,9 @@ export function ProductForm({ initialData, isEdit = false }: ProductFormProps) {
       }
 
       toast.success(isEdit ? "Product updated successfully!" : "Product created successfully!");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.products() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+      if (initialData?._id) void queryClient.invalidateQueries({ queryKey: queryKeys.cms.product(String(initialData._id)) });
       router.push("/dashboard/products");
       router.refresh();
     } catch (err: any) {

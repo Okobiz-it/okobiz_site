@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { CalendarClock, Plus, Repeat, CheckCircle2, Trash2, MapPin, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,9 +25,7 @@ const FASHIONS: ReengagementFashion[] = [
 ];
 
 export default function CrmMeetingsAndRetouchPage() {
-  const [meetings, setMeetings] = useState<CrmMeeting[]>([]);
-  const [customers, setCustomers] = useState<CrmCustomer[]>([]);
-  const [salesmen, setSalesmen] = useState<CrmSalesman[]>([]);
+  const queryClient = useQueryClient();
   const [currentPage, setCurrentPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
 
@@ -40,63 +40,77 @@ export default function CrmMeetingsAndRetouchPage() {
     location_or_link: "",
   });
 
-  const loadAll = async () => {
-    const [mRes, cRes, sRes] = await Promise.all([
-      fetch("/api/crm/meetings"),
-      fetch("/api/crm/customers"),
-      fetch("/api/crm/salesmen"),
-    ]);
-    const [mData, cData, sData] = await Promise.all([mRes.json(), cRes.json(), sRes.json()]);
-    if (mData.success) setMeetings(mData.data || []);
-    if (cData.success) {
-      setCustomers(cData.data || []);
-      if (!form.customer_id && cData.data?.length > 0) {
-        setForm((p) => ({ ...p, customer_id: String(cData.data[0]._id) }));
-      }
-    }
-    if (sData.success) {
-      setSalesmen(sData.data || []);
-      if (!form.salesman_id && sData.data?.length > 0) {
-        setForm((p) => ({ ...p, salesman_id: String(sData.data[0]._id) }));
-      }
-    }
-  };
+  const meetingsQuery = useQuery({
+    queryKey: queryKeys.crm.meetings(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmMeeting[] }>("/api/crm/meetings"),
+  });
+  const customersQuery = useQuery({
+    queryKey: queryKeys.crm.customers(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmCustomer[] }>("/api/crm/customers"),
+  });
+  const salesmenQuery = useQuery({
+    queryKey: queryKeys.crm.salesmen(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmSalesman[] }>("/api/crm/salesmen"),
+  });
+
+  const meetings = meetingsQuery.data?.data ?? [];
+  const customers = customersQuery.data?.data ?? [];
+  const salesmen = salesmenQuery.data?.data ?? [];
 
   useEffect(() => {
-    loadAll();
-  }, []);
+    if (!form.customer_id && customers.length > 0) {
+      setForm((p) => ({ ...p, customer_id: String(customers[0]._id) }));
+    }
+  }, [customers, form.customer_id]);
 
-  const handleSchedule = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!form.salesman_id && salesmen.length > 0) {
+      setForm((p) => ({ ...p, salesman_id: String(salesmen[0]._id) }));
+    }
+  }, [salesmen, form.salesman_id]);
+
+  const scheduleMutation = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      apiJson("/api/crm/meetings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      toast.success("Customer meeting scheduled");
+      setShowModal(false);
+      setForm((prev) => ({ ...prev, title: "", location_or_link: "" }));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.meetings() });
+    },
+  });
+
+  const completeMutation = useMutation({
+    mutationFn: (id: unknown) =>
+      apiJson("/api/crm/meetings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ _id: id, status: "Completed" }),
+      }),
+    onSuccess: () => {
+      toast.success("Meeting marked completed");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.meetings() });
+    },
+  });
+
+  const handleSchedule = (e: React.FormEvent) => {
     e.preventDefault();
     const cus = customers.find((c) => String(c._id) === form.customer_id);
     const sm = salesmen.find((s) => String(s._id) === form.salesman_id);
-
-    const res = await fetch("/api/crm/meetings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...form,
-        customer_name: cus?.customer_name || "",
-        company_name: cus?.company_name || "",
-        salesman_name: sm?.name || "",
-      }),
+    scheduleMutation.mutate({
+      ...form,
+      customer_name: cus?.customer_name || "",
+      company_name: cus?.company_name || "",
+      salesman_name: sm?.name || "",
     });
-    if ((await res.json()).success) {
-      toast.success("Customer meeting scheduled");
-      setShowModal(false);
-      setForm({ ...form, title: "", location_or_link: "" });
-      loadAll();
-    }
   };
 
-  const handleCompleteMeeting = async (m: CrmMeeting) => {
-    await fetch("/api/crm/meetings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ _id: m._id, status: "Completed" }),
-    });
-    toast.success("Meeting marked completed");
-    loadAll();
+  const handleCompleteMeeting = (m: CrmMeeting) => {
+    completeMutation.mutate(m._id);
   };
 
   const handleQuickRetouch = async (cus: CrmCustomer, fashion: ReengagementFashion) => {
@@ -111,7 +125,7 @@ export default function CrmMeetingsAndRetouchPage() {
     });
     if ((await res.json()).success) {
       toast.success(`Logged "${fashion}" with ${cus.customer_name}`);
-      loadAll();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.all });
     }
   };
 
@@ -156,7 +170,7 @@ export default function CrmMeetingsAndRetouchPage() {
                     <button
                       onClick={async () => {
                         await fetch(`/api/crm/meetings?id=${encodeURIComponent(String(m._id))}`, { method: "DELETE" });
-                        loadAll();
+                        void queryClient.invalidateQueries({ queryKey: queryKeys.crm.meetings() });
                       }}
                       className="text-slate-400 hover:text-red-600 cursor-pointer"
                     >

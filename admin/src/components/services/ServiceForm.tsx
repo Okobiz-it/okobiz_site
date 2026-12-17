@@ -2,11 +2,10 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
 import Link from "next/link";
-import {
-  Save, Loader2, ArrowLeft, Sparkles, Plus, Trash2, Award, Eye, Power,
-  Server, EyeOff, ExternalLink, Settings, Tag, HelpCircle,
-} from "lucide-react";
+import { Save, Loader2, ArrowLeft, Sparkles, Plus, Trash2, Award, Eye, Power, Server, EyeOff, ExternalLink, Settings, Tag, HelpCircle } from "lucide-react";
 import { isYouTubeUrl } from "@/lib/youtube";
 import { createSlug } from "@/lib/slug";
 import { getClientLink } from "@/lib/clientUrl";
@@ -28,6 +27,7 @@ interface ServiceFormProps {
 
 export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<ServiceFormData>(DEFAULT_FORM);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "amenities" | "pricing">("overview");
@@ -169,6 +169,8 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
       }
 
       toast.success("Service landing page updated successfully!");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.services() });
+      if (form._id) void queryClient.invalidateQueries({ queryKey: queryKeys.cms.service(String(form._id)) });
       router.push("/dashboard/services");
       router.refresh();
     } catch (err: any) {

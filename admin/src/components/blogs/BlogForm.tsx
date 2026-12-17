@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
 import Link from "next/link";
 import {
   BookOpen,
@@ -64,6 +66,7 @@ interface BlogFormProps {
 
 export function BlogForm({ initialData, isEdit = false }: BlogFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<BlogFormData>(DEFAULT_BLOG_FORM);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -171,6 +174,9 @@ export function BlogForm({ initialData, isEdit = false }: BlogFormProps) {
       }
 
       toast.success(isEdit ? "Article updated successfully!" : "Article published successfully!");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.blogs() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+      if (form._id) void queryClient.invalidateQueries({ queryKey: queryKeys.cms.blog(String(form._id)) });
       router.push("/dashboard/blogs");
       router.refresh();
     } catch (err: any) {

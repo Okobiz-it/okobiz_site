@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
 import { FileText, Printer } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
@@ -36,6 +38,7 @@ export function QuotationForm({
   sourceRefNo,
 }: QuotationFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isRevise = Boolean(reviseFromId);
 
   // Basic Details
@@ -390,6 +393,7 @@ export function QuotationForm({
           : "Quotation saved successfully!"
       );
 
+      void queryClient.invalidateQueries({ queryKey: queryKeys.quotations.all });
       router.push("/dashboard/quotations");
       router.refresh();
     } catch (err: any) {

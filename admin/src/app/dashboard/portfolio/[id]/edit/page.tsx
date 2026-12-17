@@ -1,48 +1,34 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { PortfolioForm } from "@/components/portfolio/PortfolioForm";
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
+import { queryKeys } from "@/lib/query-client";
 
 export default function EditPortfolioPage() {
   const params = useParams();
-  const router = useRouter();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const id = String(params.id || "");
 
-  useEffect(() => {
-    if (!params.id) return;
-    setLoading(true);
-    fetch(`/api/themes?id=${params.id}`)
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success && resData.data) {
-          setData(resData.data);
-        } else {
-          // Try slug lookup as fallback
-          fetch(`/api/themes?slug=${params.id}`)
-            .then((r) => r.json())
-            .then((bySlug) => {
-              if (bySlug.success && bySlug.data) {
-                setData(bySlug.data);
-              } else {
-                setError(resData.message || "Project not found");
-              }
-            })
-            .catch((e) => setError(e.message))
-            .finally(() => setLoading(false));
-          return;
-        }
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err.message || "Failed to load project");
-        setLoading(false);
-      });
-  }, [params.id]);
+  const itemQuery = useQuery({
+    queryKey: queryKeys.cms.portfolioItem(id),
+    queryFn: async () => {
+      const res = await fetch(`/api/themes?id=${encodeURIComponent(id)}`);
+      const resData = await res.json();
+      if (resData.success && resData.data) return resData.data;
+      const slugRes = await fetch(`/api/themes?slug=${encodeURIComponent(id)}`);
+      const bySlug = await slugRes.json();
+      if (bySlug.success && bySlug.data) return bySlug.data;
+      throw new Error(resData.message || "Project not found");
+    },
+    enabled: Boolean(id),
+  });
+
+  const data = itemQuery.data;
+  const loading = itemQuery.isLoading;
+  const error = itemQuery.error instanceof Error ? itemQuery.error.message : null;
 
   if (loading) {
     return (

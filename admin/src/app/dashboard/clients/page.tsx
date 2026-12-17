@@ -1,12 +1,13 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { Plus, Edit2, Trash2, Users, Search, ExternalLink, ImageIcon, X, UploadCloud } from "lucide-react";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 
 export default function ClientsPage() {
-  const [clients, setClients] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState<any>(null);
@@ -19,19 +20,39 @@ export default function ClientsPage() {
   });
   const [uploading, setUploading] = useState(false);
 
-  const fetchClients = async () => {
-    try {
-      const res = await fetch("/api/clients");
-      const data = await res.json();
-      if (data.success) setClients(data.data);
-    } catch (e) {} finally {
-      setLoading(false);
-    }
-  };
+  const clientsQuery = useQuery({
+    queryKey: queryKeys.cms.clients(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/clients"),
+  });
+  const clients = clientsQuery.data?.data ?? [];
+  const loading = clientsQuery.isLoading;
 
-  useEffect(() => {
-    fetchClients();
-  }, []);
+  const saveMutation = useMutation({
+    mutationFn: (payload: { isEdit: boolean; body: Record<string, unknown> }) =>
+      apiJson("/api/clients", {
+        method: payload.isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload.body),
+      }),
+    onSuccess: (_data, vars) => {
+      setModalOpen(false);
+      toast.success(vars.isEdit ? "Client partner updated" : "Client partner added");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.clients() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to save client partner");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/clients?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("Client partner removed");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.clients() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+  });
 
   const openCreate = () => {
     setEditItem(null);
@@ -82,23 +103,13 @@ export default function ClientsPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editItem) {
-      await fetch("/api/clients", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ _id: editItem._id, ...form }),
-      });
-    } else {
-      await fetch("/api/clients", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-    }
-    setModalOpen(false);
-    fetchClients();
+    saveMutation.mutate(
+      editItem
+        ? { isEdit: true, body: { _id: editItem._id, ...form } }
+        : { isEdit: false, body: form }
+    );
   };
 
   const handleDelete = async (id: string) => {
@@ -109,9 +120,7 @@ export default function ClientsPage() {
       variant: "danger",
     });
     if (!ok) return;
-    await fetch(`/api/clients?id=${id}`, { method: "DELETE" });
-    toast.warning("Client partner removed");
-    fetchClients();
+    deleteMutation.mutate(id);
   };
 
   const filtered = clients.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));

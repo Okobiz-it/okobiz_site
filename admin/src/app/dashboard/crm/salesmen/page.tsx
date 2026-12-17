@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { UserCheck, Plus, Edit, Phone, Mail, Award, Users, Shield, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,8 +19,7 @@ const ROLE_BADGE: Record<SalesRoleLevel, string> = {
 };
 
 export default function CrmSalesHierarchyPage() {
-  const [salesmen, setSalesmen] = useState<CrmSalesman[]>([]);
-  const [customers, setCustomers] = useState<CrmCustomer[]>([]);
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState<CrmSalesman | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [newForm, setNewForm] = useState({
@@ -34,47 +35,58 @@ export default function CrmSalesHierarchyPage() {
     bio: "",
   });
 
-  const loadAll = async () => {
-    const [sRes, cRes] = await Promise.all([fetch("/api/crm/salesmen"), fetch("/api/crm/customers")]);
-    const [sData, cData] = await Promise.all([sRes.json(), cRes.json()]);
-    if (sData.success) setSalesmen(sData.data || []);
-    if (cData.success) setCustomers(cData.data || []);
-  };
+  const salesmenQuery = useQuery({
+    queryKey: queryKeys.crm.salesmen(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmSalesman[] }>("/api/crm/salesmen"),
+  });
+  const customersQuery = useQuery({
+    queryKey: queryKeys.crm.customers(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmCustomer[] }>("/api/crm/customers"),
+  });
 
-  useEffect(() => {
-    loadAll();
-  }, []);
+  const salesmen = salesmenQuery.data?.data ?? [];
+  const customers = customersQuery.data?.data ?? [];
 
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const manager = salesmen.find((s) => String(s._id) === newForm.reports_to_id);
-    const res = await fetch("/api/crm/salesmen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...newForm, reports_to_name: manager?.name || "" }),
-    });
-    if ((await res.json()).success) {
+  const addMutation = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      apiJson("/api/crm/salesmen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
       toast.success("Salesperson added to hierarchy");
       setShowAdd(false);
-      setNewForm({ ...newForm, name: "", phone: "", email: "", bio: "" });
-      loadAll();
-    }
+      setNewForm((prev) => ({ ...prev, name: "", phone: "", email: "", bio: "" }));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.salesmen() });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      apiJson("/api/crm/salesmen", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      toast.success("Salesperson profile updated");
+      setEditing(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.salesmen() });
+    },
+  });
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const manager = salesmen.find((s) => String(s._id) === newForm.reports_to_id);
+    addMutation.mutate({ ...newForm, reports_to_name: manager?.name || "" });
   };
 
-  const handleUpdate = async (e: React.FormEvent) => {
+  const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
     const manager = salesmen.find((s) => String(s._id) === editing.reports_to_id);
-    const res = await fetch("/api/crm/salesmen", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...editing, reports_to_name: manager?.name || "" }),
-    });
-    if ((await res.json()).success) {
-      toast.success("Salesperson profile updated");
-      setEditing(null);
-      loadAll();
-    }
+    updateMutation.mutate({ ...editing, reports_to_name: manager?.name || "" });
   };
 
   const orderedLevels: SalesRoleLevel[] = ["Boss / Director", "Senior Manager", "Sales Executive"];

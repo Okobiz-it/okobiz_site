@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { QuotationPrintSheet } from "@/components/quotation/quotation-print-sheet";
 import { BillPrintSheet } from "@/components/quotation/bill-print-sheet";
 import { Button } from "@/components/ui/button";
@@ -11,28 +13,23 @@ import { toast } from "@/lib/toast";
 export default function QuotationPrintPage() {
   const params = useParams();
   const router = useRouter();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
   const [paginationReady, setPaginationReady] = useState(false);
   const printSheetRef = useRef<HTMLDivElement>(null);
 
   const rawQuoteId = params.id as string;
   const quoteId = rawQuoteId ? decodeURIComponent(rawQuoteId).trim() : "";
 
-  useEffect(() => {
-    if (!quoteId) return;
-    fetch(`/api/quotations/${encodeURIComponent(quoteId)}`)
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success) {
-          setData(resData.data);
-        } else {
-          toast.error("Failed to load quotation data");
-        }
-      })
-      .catch(() => toast.error("Error fetching quotation"))
-      .finally(() => setLoading(false));
-  }, [quoteId]);
+  const docQuery = useQuery({
+    queryKey: queryKeys.quotations.detail(quoteId),
+    queryFn: () =>
+      apiJson<{ success: boolean; data: any }>(
+        `/api/quotations/${encodeURIComponent(quoteId)}`
+      ),
+    enabled: Boolean(quoteId),
+  });
+
+  const data = docQuery.data?.data ?? null;
+  const loading = docQuery.isLoading;
 
   // Monitor when closed-loop measured pagination completes
   useEffect(() => {

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { format } from "@/lib/date";
 import {
   Receipt,
@@ -47,12 +49,9 @@ import {
 } from "@/lib/quotation-revisions";
 
 export default function ManageBillsPage() {
-  const [bills, setBills] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [nextBillRefNo, setNextBillRefNo] = useState("");
 
   // Date range summary filter (This Month default)
   const [dateRangePreset, setDateRangePreset] = useState<DateRangePreset>("THIS_MONTH");
@@ -66,28 +65,32 @@ export default function ManageBillsPage() {
   // Table pagination (15 items per page)
   const [currentPage, setCurrentPage] = useState(1);
 
-  const fetchBills = async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.append("doc_type", "BILL");
+  const billsQuery = useQuery({
+    queryKey: queryKeys.quotations.list("bill"),
+    queryFn: () =>
+      apiJson<{ success: boolean; data?: any[]; nextBillRefNo?: string }>(
+        "/api/quotations?doc_type=BILL"
+      ),
+  });
 
-      const res = await fetch(`/api/quotations?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setBills(data.data || []);
-        if (data.nextBillRefNo) setNextBillRefNo(data.nextBillRefNo);
-      }
-    } catch {
-      toast.error("Failed to load bills");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const bills = billsQuery.data?.data ?? [];
+  const nextBillRefNo = billsQuery.data?.nextBillRefNo ?? "";
+  const loading = billsQuery.isLoading;
 
-  useEffect(() => {
-    fetchBills();
-  }, []);
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiJson(`/api/quotations/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.success("Bill deleted successfully");
+      setDeleteId(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.quotations.all });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to delete bill");
+      setDeleteId(null);
+    },
+  });
+  const isDeleting = deleteMutation.isPending;
 
   // Reset to page 1 whenever search query changes
   useEffect(() => {
@@ -99,26 +102,9 @@ export default function ManageBillsPage() {
     setCurrentPage(1);
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!deleteId) return;
-    setIsDeleting(true);
-    try {
-      const res = await fetch(`/api/quotations/${encodeURIComponent(deleteId)}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success("Bill deleted successfully");
-        await fetchBills();
-      } else {
-        toast.error(data.message || "Failed to delete bill");
-      }
-    } catch {
-      toast.error("An error occurred during deletion");
-    } finally {
-      setIsDeleting(false);
-      setDeleteId(null);
-    }
+    deleteMutation.mutate(deleteId);
   };
 
   // Summary KPIs for selected date range (counting only latest revised version per family)
@@ -268,7 +254,7 @@ export default function ManageBillsPage() {
               variant="outline"
               size="icon"
               className="h-9 w-9 cursor-pointer"
-              onClick={fetchBills}
+              onClick={() => void billsQuery.refetch()}
               title="Refresh"
             >
               <RefreshCw className="w-4 h-4 text-slate-600" />

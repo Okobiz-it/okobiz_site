@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import {
   GitBranch,
   LayoutGrid,
@@ -47,33 +49,25 @@ function getStageBadgeClass(stage: FunnelStageCode): string {
 }
 
 export default function SalesPipelinePage() {
-  const [customers, setCustomers] = useState<CrmCustomer[]>([]);
-  const [salesmen, setSalesmen] = useState<CrmSalesman[]>([]);
+  const queryClient = useQueryClient();
   const [salesmanFilter, setSalesmanFilter] = useState("ALL");
   const [selectedStage, setSelectedStage] = useState<FunnelStageCode | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "board">("list");
   const [currentPage, setCurrentPage] = useState(1);
-  const [loading, setLoading] = useState(true);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [cRes, sRes] = await Promise.all([
-        fetch("/api/crm/customers"),
-        fetch("/api/crm/salesmen"),
-      ]);
-      const [cData, sData] = await Promise.all([cRes.json(), sRes.json()]);
-      if (cData.success) setCustomers(cData.data || []);
-      if (sData.success) setSalesmen(sData.data || []);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const customersQuery = useQuery({
+    queryKey: queryKeys.crm.customers(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmCustomer[] }>("/api/crm/customers"),
+  });
+  const salesmenQuery = useQuery({
+    queryKey: queryKeys.crm.salesmen(),
+    queryFn: () => apiJson<{ success: boolean; data?: CrmSalesman[] }>("/api/crm/salesmen"),
+  });
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const customers = customersQuery.data?.data ?? [];
+  const salesmen = salesmenQuery.data?.data ?? [];
+  const loading = customersQuery.isLoading || salesmenQuery.isLoading;
 
   const visibleEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -119,23 +113,28 @@ export default function SalesPipelinePage() {
     return Array.from(map.values()).sort((a, b) => b.totalValue - a.totalValue);
   }, [customers]);
 
-  const handleStageChange = async (customer: CrmCustomer, nextStage: FunnelStageCode) => {
-    if (customer.funnel_stage === nextStage) return;
-    const res = await fetch(`/api/crm/customers/${encodeURIComponent(String(customer._id))}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        funnel_stage: nextStage,
-        stage_note: `Moved ${customer.funnel_stage} → ${nextStage}`,
+  const stageMutation = useMutation({
+    mutationFn: ({ customer, nextStage }: { customer: CrmCustomer; nextStage: FunnelStageCode }) =>
+      apiJson(`/api/crm/customers/${encodeURIComponent(String(customer._id))}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          funnel_stage: nextStage,
+          stage_note: `Moved ${customer.funnel_stage} → ${nextStage}`,
+        }),
       }),
-    });
-    const data = await res.json();
-    if (data.success) {
+    onSuccess: (_data, { customer, nextStage }) => {
       toast.success(`${customer.customer_name} (${customer.software_interest || "Project"}) moved to ${nextStage}`);
-      loadData();
-    } else {
-      toast.error(data.error || "Failed to update stage");
-    }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.crm.all });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update stage");
+    },
+  });
+
+  const handleStageChange = (customer: CrmCustomer, nextStage: FunnelStageCode) => {
+    if (customer.funnel_stage === nextStage) return;
+    stageMutation.mutate({ customer, nextStage });
   };
 
   const totalPipelineValue = useMemo(

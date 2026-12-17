@@ -1,5 +1,7 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson, queryKeys } from "@/lib/query-client";
 import { confirmAction } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
 import {
@@ -18,27 +20,44 @@ import {
 } from "lucide-react";
 
 export default function MediaPage() {
-  const [media, setMedia] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<"all" | "image" | "pdf" | "video">("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
   const [videoUrlForm, setVideoUrlForm] = useState({ name: "", url: "", type: "video" as "video" | "pdf" | "image" });
 
-  const fetchMedia = async () => {
-    try {
-      const res = await fetch("/api/media");
-      const data = await res.json();
-      if (data.success) setMedia(data.data);
-    } catch (e) {} finally {
-      setLoading(false);
-    }
-  };
+  const mediaQuery = useQuery({
+    queryKey: queryKeys.cms.media(),
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/media"),
+  });
+  const media = mediaQuery.data?.data ?? [];
+  const loading = mediaQuery.isLoading;
 
-  useEffect(() => {
-    fetchMedia();
-  }, []);
+  const addUrlMutation = useMutation({
+    mutationFn: (body: { name: string; url: string; type: string }) =>
+      apiJson("/api/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      setUrlModalOpen(false);
+      setVideoUrlForm({ name: "", url: "", type: "video" });
+      toast.success("Media link added");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.media() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/media?id=${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.warning("Media asset deleted");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cms.media() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
+    },
+  });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -52,11 +71,11 @@ export default function MediaPage() {
       const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(file.name);
 
       if (isVideo && file.size > 200 * 1024 * 1024) {
-        alert(`Video "${file.name}" exceeds the maximum upload limit of 200MB.`);
+        toast.error(`Video "${file.name}" exceeds the maximum upload limit of 200MB.`);
         continue;
       }
       if (isImage && file.size > 5 * 1024 * 1024) {
-        alert(`Image "${file.name}" exceeds the maximum upload limit of 5MB.`);
+        toast.error(`Image "${file.name}" exceeds the maximum upload limit of 5MB.`);
         continue;
       }
 
@@ -68,24 +87,18 @@ export default function MediaPage() {
       } catch (err) {}
     }
     setUploading(false);
-    fetchMedia();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cms.media() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.stats() });
   };
 
-  const handleAddUrl = async (e: React.FormEvent) => {
+  const handleAddUrl = (e: React.FormEvent) => {
     e.preventDefault();
     if (!videoUrlForm.url) return;
-    await fetch("/api/media", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: videoUrlForm.name || "External Media",
-        url: videoUrlForm.url,
-        type: videoUrlForm.type,
-      }),
+    addUrlMutation.mutate({
+      name: videoUrlForm.name || "External Media",
+      url: videoUrlForm.url,
+      type: videoUrlForm.type,
     });
-    setUrlModalOpen(false);
-    setVideoUrlForm({ name: "", url: "", type: "video" });
-    fetchMedia();
   };
 
   const handleDelete = async (id: string) => {
@@ -96,9 +109,7 @@ export default function MediaPage() {
       variant: "danger",
     });
     if (!ok) return;
-    await fetch(`/api/media?id=${id}`, { method: "DELETE" });
-    toast.warning("Media asset deleted");
-    fetchMedia();
+    deleteMutation.mutate(id);
   };
 
   const handleCopy = (url: string, id: string) => {
