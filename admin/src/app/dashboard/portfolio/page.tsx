@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 import {
   Plus,
   Edit2,
@@ -153,13 +155,20 @@ export default function PortfolioThemesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this project? Its images and videos will also be permanently deleted from cloud storage.")) return;
+    const ok = await confirmAction({
+      title: "Delete Project",
+      description: "Are you sure you want to delete this project? Its images and videos will also be permanently deleted from cloud storage.",
+      confirmLabel: "Delete Project",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await fetch(`/api/themes?id=${id}`, { method: "DELETE" });
+      toast.warning("Project deleted");
       fetchThemes();
     } catch (err) {
       console.error("Failed to delete project:", err);
-      alert("Failed to delete project");
+      toast.error("Failed to delete project");
     }
   };
 

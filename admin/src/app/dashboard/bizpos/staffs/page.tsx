@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/confirm";
 import { paginateList } from "@/components/crm/crm-ui";
 import BizPosStaffTable from "./BizPosStaffTable";
 import BizPosStaffModals from "./BizPosStaffModals";
@@ -258,7 +259,11 @@ export default function BizPosStaffListPage() {
       }),
     onSuccess: (_data, { id, isActive }) => {
       const target = staffs.find((s) => s.id === id);
-      toast.success(`${target?.name || "Staff"} marked ${isActive ? "Active" : "Inactive"}`);
+      if (isActive) {
+        toast.success(`${target?.name || "Staff"} activated`);
+      } else {
+        toast.warning(`${target?.name || "Staff"} deactivated`);
+      }
       void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.staffs() });
     },
     onError: (err) => {
@@ -271,7 +276,7 @@ export default function BizPosStaffListPage() {
       apiJson(`/api/bizpos/staffs?id=${encodeURIComponent(String(id))}`, { method: "DELETE" }),
     onSuccess: (_data, id) => {
       const target = staffs.find((s) => s.id === id);
-      toast.success(`Deleted ${target?.name || "staff"}`);
+      toast.warning(`Deleted ${target?.name || "staff"}`);
       void queryClient.invalidateQueries({ queryKey: queryKeys.bizpos.staffs() });
     },
     onError: (err) => {
@@ -314,8 +319,14 @@ export default function BizPosStaffListPage() {
     toggleActiveMutation.mutate({ id: staff.id, isActive: !staff.is_active });
   };
 
-  const handleDelete = (staff: StaffRecord) => {
-    if (!window.confirm(`Delete staff member "${staff.name}" (${staff.email})?`)) return;
+  const handleDelete = async (staff: StaffRecord) => {
+    const ok = await confirmAction({
+      title: "Delete Staff Member",
+      description: `Are you sure you want to permanently delete "${staff.name}" (${staff.email})? This action cannot be undone.`,
+      confirmLabel: "Delete Staff",
+      variant: "danger",
+    });
+    if (!ok) return;
     deleteMutation.mutate(staff.id);
   };
 

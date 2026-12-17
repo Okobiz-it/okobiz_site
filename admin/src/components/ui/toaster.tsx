@@ -18,26 +18,26 @@ export function Toaster() {
       {items.map((item) => (
         <div
           key={item.id}
-          className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-[4px] border shadow-xl text-xs font-medium transition-all duration-200 animate-in slide-in-from-bottom-2 ${
+          className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-lg border-l-4 border shadow-xl text-xs font-medium transition-all duration-200 animate-in slide-in-from-bottom-2 ${
             item.type === "success"
-              ? "bg-white dark:bg-[#15171C] text-slate-900 dark:text-white border-emerald-500/40"
+              ? "bg-emerald-50 dark:bg-emerald-950/90 text-emerald-950 dark:text-emerald-100 border-emerald-300 border-l-emerald-600 dark:border-emerald-800"
               : item.type === "error"
-              ? "bg-white dark:bg-[#15171C] text-slate-900 dark:text-white border-red-500/40"
+              ? "bg-red-50 dark:bg-red-950/90 text-red-950 dark:text-red-100 border-red-300 border-l-red-600 dark:border-red-800"
               : item.type === "warning"
-              ? "bg-white dark:bg-[#15171C] text-slate-900 dark:text-white border-amber-500/40"
+              ? "bg-amber-50 dark:bg-amber-950/90 text-amber-950 dark:text-amber-100 border-amber-300 border-l-amber-500 dark:border-amber-800"
               : item.type === "loading"
-              ? "bg-white dark:bg-[#15171C] text-slate-900 dark:text-white border-blue-500/40"
-              : "bg-white dark:bg-[#15171C] text-slate-900 dark:text-white border-slate-300 dark:border-gray-800"
+              ? "bg-blue-50 dark:bg-blue-950/90 text-blue-950 dark:text-blue-100 border-blue-300 border-l-[#0167D6] dark:border-blue-800"
+              : "bg-sky-50 dark:bg-sky-950/90 text-sky-950 dark:text-sky-100 border-sky-300 border-l-sky-600 dark:border-sky-800"
           }`}
         >
           <div className="shrink-0 mt-0.5">
-            {item.type === "success" && <CheckCircle2 size={16} className="text-emerald-500" />}
-            {item.type === "error" && <AlertCircle size={16} className="text-red-500" />}
-            {item.type === "warning" && <AlertTriangle size={16} className="text-amber-500" />}
+            {item.type === "success" && <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />}
+            {item.type === "error" && <AlertCircle size={16} className="text-red-600 dark:text-red-400" />}
+            {item.type === "warning" && <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400" />}
             {item.type === "loading" && <Loader2 size={16} className="text-[#0167D6] animate-spin" />}
-            {item.type === "info" && <Info size={16} className="text-blue-500" />}
+            {item.type === "info" && <Info size={16} className="text-sky-600 dark:text-sky-400" />}
           </div>
-          <div className="flex-1 leading-relaxed text-slate-800 dark:text-gray-200">{item.message}</div>
+          <div className="flex-1 leading-relaxed">{item.message}</div>
           <button
             onClick={() => toast.dismiss(item.id)}
             className="text-slate-400 hover:text-slate-600 dark:hover:text-white shrink-0 p-0.5 cursor-pointer"

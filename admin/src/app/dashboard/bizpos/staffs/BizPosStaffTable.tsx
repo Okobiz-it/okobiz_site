@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ShieldCheck, Edit, Trash2, Phone, Mail, Ban } from "lucide-react";
+import { ShieldCheck, Edit, Trash2, Phone, Mail, Ban, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -195,12 +195,16 @@ export default function BizPosStaffTable({
                           onClick={() => onToggleActive(staff)}
                           className={`h-8 px-2.5 rounded-lg text-xs font-semibold shadow-2xs cursor-pointer ${
                             staff.is_active
-                              ? "bg-amber-50/50 border-amber-200 text-amber-700 hover:bg-amber-100"
-                              : "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                              ? "bg-red-50/70 border-red-200 text-red-600 hover:bg-red-100"
+                              : "bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-emerald-100"
                           }`}
-                          title={staff.is_active ? "Deactivate Account" : "Activate Account"}
+                          title={staff.is_active ? "Deactivate Staff" : "Activate Staff"}
                         >
-                          <Ban className="w-3.5 h-3.5" />
+                          {staff.is_active ? (
+                            <Ban className="w-3.5 h-3.5" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}
                         </Button>
                         <Button
                           type="button"

@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { createSlug } from "@/lib/slug";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 import { JobOpening, DEPARTMENTS } from "../types";
 import { JobFormData } from "../components/JobFormModal";
 
@@ -236,11 +238,18 @@ export function useCareerJobs(
   };
 
   const handleDeleteJob = async (id: string, title: string) => {
-    if (!confirm(`Are you sure you want to delete "${title}"? This cannot be undone.`)) return;
+    const ok = await confirmAction({
+      title: "Delete Job Opening",
+      description: `Are you sure you want to delete "${title}"? This cannot be undone.`,
+      confirmLabel: "Delete Job",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/jobs?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         setJobs(prev => prev.filter(j => j._id !== id));
+        toast.warning(`Deleted "${title}"`);
       }
     } catch (e) {
       console.error(e);

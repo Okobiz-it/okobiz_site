@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/confirm";
 import { paginateList } from "@/components/crm/crm-ui";
 import {
   type TabKey,
@@ -177,7 +178,13 @@ export default function BizPosVerificationsPage() {
   const submittingAction = actionMutation.isPending || deleteMutation.isPending;
 
   const handleApprove = async (biz: BusinessRecord) => {
-    if (!window.confirm(`Approve "${biz.name || biz.id}" and activate subscription?`)) return;
+    const ok = await confirmAction({
+      title: "Approve Registration",
+      description: `Approve "${biz.name || biz.id}" and activate its subscription?`,
+      confirmLabel: "Approve & Activate",
+      variant: "success",
+    });
+    if (!ok) return;
     try {
       await actionMutation.mutateAsync({
         businessId: biz.id,
@@ -227,14 +234,14 @@ export default function BizPosVerificationsPage() {
     }
   };
 
-  const handleDelete = (biz: BusinessRecord) => {
-    if (
-      !window.confirm(
-        `Permanently delete "${biz.name || biz.id}" and all related data? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+  const handleDelete = async (biz: BusinessRecord) => {
+    const ok = await confirmAction({
+      title: "Delete Business Registration",
+      description: `Permanently delete "${biz.name || biz.id}" and all related data? This cannot be undone.`,
+      confirmLabel: "Delete Permanently",
+      variant: "danger",
+    });
+    if (!ok) return;
     deleteMutation.mutate(biz.id);
   };
 

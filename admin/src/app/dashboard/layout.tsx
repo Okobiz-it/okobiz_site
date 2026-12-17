@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
 import { Toaster } from "@/components/ui/toaster";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePathname } from "next/navigation";
 
 export default function DashboardLayout({
@@ -75,6 +76,7 @@ export default function DashboardLayout({
         </main>
       </div>
       <Toaster />
+      <ConfirmDialog />
     </div>
   );
 }

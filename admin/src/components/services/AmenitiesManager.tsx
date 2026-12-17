@@ -2,24 +2,12 @@
 
 import React, { useState } from "react";
 import {
-  Plus,
-  Edit2,
-  Trash2,
-  X,
-  Check,
-  Tag,
-  ImageIcon,
-  Sparkles,
-  Layers,
-  UploadCloud,
-  Loader2,
-  ExternalLink,
-  Film,
-  Calendar,
-  Info
+  Plus, Edit2, Trash2, X, Check, Tag, ImageIcon, Sparkles, Layers,
+  UploadCloud, Loader2, ExternalLink, Film, Calendar, Info,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/confirm";
 import { getClientLink } from "@/lib/clientUrl";
 import Link from "next/link";
 import { ServiceSpecialHighlights } from "./ServiceSpecialHighlights";
@@ -235,9 +223,16 @@ export default function AmenitiesManager({
     toast.success("Amenity saved!");
   };
 
-  const handleRemoveAmenity = (idx: number) => {
-    if (!confirm("Are you sure you want to remove this amenity?")) return;
+  const handleRemoveAmenity = async (idx: number) => {
+    const ok = await confirmAction({
+      title: "Remove Amenity",
+      description: "Are you sure you want to remove this amenity?",
+      confirmLabel: "Remove",
+      variant: "danger",
+    });
+    if (!ok) return;
     onChange(amenities.filter((_, i) => i !== idx));
+    toast.warning("Amenity removed");
   };
 
   const handleImageUpload = async (file: File) => {

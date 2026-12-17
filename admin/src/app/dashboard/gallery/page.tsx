@@ -2,6 +2,8 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, Search, ImageIcon, X, Image as PhotoIcon, Check, UploadCloud } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export default function GalleryAdminPage() {
   const [items, setItems] = useState<any[]>([]);
@@ -124,8 +126,15 @@ export default function GalleryAdminPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this gallery photo?")) return;
+    const ok = await confirmAction({
+      title: "Delete Gallery Photo",
+      description: "Are you sure you want to delete this gallery photo?",
+      confirmLabel: "Delete Photo",
+      variant: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/gallery?id=${id}`, { method: "DELETE" });
+    toast.warning("Gallery photo deleted");
     fetchGallery();
   };
 

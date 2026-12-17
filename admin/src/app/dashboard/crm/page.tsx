@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/confirm";
 import {
   CrmCustomer,
   CrmSalesman,
@@ -312,9 +313,15 @@ export default function CrmCustomerProfilingPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this customer profile?")) return;
+    const ok = await confirmAction({
+      title: "Delete Customer Profile",
+      description: "Are you sure you want to delete this customer profile?",
+      confirmLabel: "Delete Customer",
+      variant: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/crm/customers/${encodeURIComponent(id)}`, { method: "DELETE" });
-    toast.success("Customer deleted");
+    toast.warning("Customer deleted");
     loadAll();
   };
 

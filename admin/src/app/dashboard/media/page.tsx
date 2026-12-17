@@ -1,5 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 import {
   FolderOpen,
   Plus,
@@ -87,8 +89,15 @@ export default function MediaPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this media asset?")) return;
+    const ok = await confirmAction({
+      title: "Delete Media Asset",
+      description: "Are you sure you want to delete this media asset?",
+      confirmLabel: "Delete Asset",
+      variant: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/media?id=${id}`, { method: "DELETE" });
+    toast.warning("Media asset deleted");
     fetchMedia();
   };
 

@@ -3,6 +3,8 @@
 import { useState, useMemo } from "react";
 import { EmailTemplateItem } from "../types";
 import { TemplateFormData } from "../components/EmailTemplatesTab";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export function useCareerTemplates(
   templates: EmailTemplateItem[],
@@ -93,11 +95,18 @@ export function useCareerTemplates(
   };
 
   const handleDeleteTemplate = async (id: string, name: string) => {
-    if (!confirm(`Delete template "${name}"?`)) return;
+    const ok = await confirmAction({
+      title: "Delete Email Template",
+      description: `Are you sure you want to delete template "${name}"?`,
+      confirmLabel: "Delete Template",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/jobs/templates?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         setTemplates(prev => prev.filter(t => t._id !== id));
+        toast.warning(`Deleted template "${name}"`);
       }
     } catch (e) {
       console.error(e);

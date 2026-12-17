@@ -1,6 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, Users, Search, ExternalLink, ImageIcon, X, UploadCloud } from "lucide-react";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export default function ClientsPage() {
   const [clients, setClients] = useState<any[]>([]);
@@ -100,8 +102,15 @@ export default function ClientsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to remove this client partner?")) return;
+    const ok = await confirmAction({
+      title: "Remove Client Partner",
+      description: "Are you sure you want to remove this client partner?",
+      confirmLabel: "Remove Partner",
+      variant: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/clients?id=${id}`, { method: "DELETE" });
+    toast.warning("Client partner removed");
     fetchClients();
   };
 

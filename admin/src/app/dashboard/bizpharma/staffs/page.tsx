@@ -192,7 +192,11 @@ export default function BizPharmaStaffListPage() {
       }),
     onSuccess: (_data, { id, isActive }) => {
       const target = staffs.find((s) => s.id === id);
-      toast.success(isActive ? `${target?.name || "Staff"} activated` : `${target?.name || "Staff"} deactivated`);
+      if (isActive) {
+        toast.success(`${target?.name || "Staff"} activated`);
+      } else {
+        toast.warning(`${target?.name || "Staff"} deactivated`);
+      }
       void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.staffs() });
     },
     onError: (err) => {
@@ -204,7 +208,7 @@ export default function BizPharmaStaffListPage() {
     mutationFn: (id: string) =>
       apiJson(`/api/bizpharma/staff/${encodeURIComponent(id)}`, { method: "DELETE" }),
     onSuccess: () => {
-      if (deleteTarget) toast.success(`Deleted staff member ${deleteTarget.name}`);
+      if (deleteTarget) toast.warning(`Deleted staff member ${deleteTarget.name}`);
       setDeleteTarget(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.bizpharma.staffs() });
     },

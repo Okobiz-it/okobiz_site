@@ -1,6 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, Sliders, Check, X, Image as ImageIcon, ArrowRight, UploadCloud } from "lucide-react";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export default function HeroSlidesPage() {
   const [slides, setSlides] = useState<any[]>([]);
@@ -102,8 +104,15 @@ export default function HeroSlidesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this hero slide?")) return;
+    const ok = await confirmAction({
+      title: "Delete Hero Slide",
+      description: "Are you sure you want to delete this hero slide?",
+      confirmLabel: "Delete Slide",
+      variant: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/hero?id=${id}`, { method: "DELETE" });
+    toast.warning("Hero slide deleted");
     fetchSlides();
   };
 

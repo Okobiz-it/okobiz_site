@@ -2,6 +2,8 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, HelpCircle, X } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export default function FaqsPage() {
   const [faqs, setFaqs] = useState<any[]>([]);
@@ -71,8 +73,15 @@ export default function FaqsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this FAQ?")) return;
+    const ok = await confirmAction({
+      title: "Delete FAQ",
+      description: "Are you sure you want to delete this FAQ?",
+      confirmLabel: "Delete FAQ",
+      variant: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/faqs?id=${id}`, { method: "DELETE" });
+    toast.warning("FAQ deleted");
     fetchFaqs();
   };
 

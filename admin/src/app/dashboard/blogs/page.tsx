@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Edit2, Trash2, BookOpen, Search, User } from "lucide-react";
 import { cleanSnippet } from "@/lib/richText";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export default function BlogsPage() {
   const [blogs, setBlogs] = useState<any[]>([]);
@@ -29,12 +31,19 @@ export default function BlogsPage() {
   }, []);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this blog post?")) return;
+    const ok = await confirmAction({
+      title: "Delete Blog Post",
+      description: "Are you sure you want to delete this blog post? This cannot be undone.",
+      confirmLabel: "Delete Post",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await fetch(`/api/blogs?id=${id}`, { method: "DELETE" });
+      toast.warning("Blog post deleted");
       fetchBlogs();
     } catch (e) {
-      alert("Failed to delete post");
+      toast.error("Failed to delete post");
     }
   };
 

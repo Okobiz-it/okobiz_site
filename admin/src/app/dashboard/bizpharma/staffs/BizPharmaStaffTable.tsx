@@ -185,10 +185,10 @@ export default function BizPharmaStaffTable({
                           onClick={() => onToggleActive(s)}
                           disabled={actionLoading}
                           title={s.isActive ? "Deactivate staff" : "Activate staff"}
-                          className={`h-9 w-9 p-0 ${
+                          className={`h-9 w-9 p-0 cursor-pointer ${
                             s.isActive
-                              ? "border-amber-200 text-amber-700 hover:bg-amber-50"
-                              : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                              ? "bg-red-50/70 border-red-200 text-red-600 hover:bg-red-100"
+                              : "bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-emerald-100"
                           }`}
                         >
                           {s.isActive ? (

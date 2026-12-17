@@ -1,6 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { MessageSquare, Trash2, Mail, Phone, Clock, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export default function InquiriesPage() {
   const [inquiries, setInquiries] = useState<any[]>([]);
@@ -32,9 +34,16 @@ export default function InquiriesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this customer inquiry?")) return;
+    const ok = await confirmAction({
+      title: "Delete Inquiry",
+      description: "Are you sure you want to delete this customer inquiry?",
+      confirmLabel: "Delete Inquiry",
+      variant: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/inquiries?id=${id}`, { method: "DELETE" });
     if (selectedInquiry && selectedInquiry._id === id) setSelectedInquiry(null);
+    toast.warning("Customer inquiry deleted");
     fetchInquiries();
   };
 

@@ -14,6 +14,8 @@ import {
   List,
 } from "lucide-react";
 import ProductTable from "@/components/products/ProductTable";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -45,18 +47,19 @@ export default function ProductsPage() {
   }, []);
 
   const handleDelete = async (id: string) => {
-    if (
-      !confirm(
-        "Are you sure you want to delete this product? All images and uploaded videos will be permanently purged."
-      )
-    ) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: "Delete Product",
+      description: "Are you sure you want to delete this product? All images and uploaded videos will be permanently purged.",
+      confirmLabel: "Delete Product",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await fetch(`/api/products?id=${id}`, { method: "DELETE" });
+      toast.warning("Product deleted");
       fetchProducts();
     } catch (err) {
-      alert("Failed to delete product");
+      toast.error("Failed to delete product");
     }
   };
 

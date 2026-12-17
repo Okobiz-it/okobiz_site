@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from "react";
 import { JobApplication, EmailTemplateItem } from "../types";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 export function useCareerApplications(
   applications: JobApplication[],
@@ -55,12 +57,19 @@ export function useCareerApplications(
   };
 
   const handleDeleteApp = async (id: string, name: string) => {
-    if (!confirm(`Delete application for ${name}?`)) return;
+    const ok = await confirmAction({
+      title: "Delete Application",
+      description: `Are you sure you want to delete the job application for ${name}?`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/applications?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         setApplications(prev => prev.filter(a => a._id !== id));
         if (viewingApp && viewingApp._id === id) setViewingApp(null);
+        toast.warning(`Deleted application for ${name}`);
       }
     } catch (e) {
       console.error(e);
