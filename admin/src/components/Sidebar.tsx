@@ -3,136 +3,19 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
-  Sliders,
-  Users,
-  Briefcase,
-  Package,
-  BookOpen,
-  GraduationCap,
-  Server,
-  FolderOpen,
-  HelpCircle,
-  MessageSquare,
-  Settings,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  FileText,
-  FilePlus,
-  Files,
-  Receipt,
-  Layers,
-  Image,
   ChevronDown,
   ChevronRight,
-  Contact,
-  GitBranch,
-  CalendarClock,
-  UserCheck,
-  Megaphone,
-  Wallet,
-  Bot,
-  FolderKanban,
-  ShieldCheck,
-  LifeBuoy,
-  MessagesSquare,
-  Globe,
-  UserPlus,
 } from "lucide-react";
-
-interface SubMenuItem {
-  name: string;
-  href: string;
-  icon?: any;
-  subItems?: SubMenuItem[];
-}
-
-interface MenuItem {
-  name: string;
-  href: string;
-  icon: any;
-  subItems?: SubMenuItem[];
-}
+import { MENU_ITEMS, type SubMenuItem } from "./sidebar-menu";
 
 interface SidebarProps {
   onClose?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
 }
-
-// Menu Hierarchy: 1. Overview -> 2. Client CMS -> 3. Quotation
-const MENU_ITEMS: MenuItem[] = [
-  {
-    name: "Overview",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "Client CMS",
-    href: "/dashboard/hero",
-    icon: Layers,
-    subItems: [
-      { name: "Hero Slides", href: "/dashboard/hero", icon: Sliders },
-      { name: "Client Partners", href: "/dashboard/clients", icon: Users },
-      { name: "Services", href: "/dashboard/services", icon: Server },
-      { name: "↳ Software in Services", href: "/dashboard/products", icon: Package },
-      { name: "Portfolio Projects", href: "/dashboard/portfolio", icon: Briefcase },
-      { name: "Blog Posts", href: "/dashboard/blogs", icon: BookOpen },
-      { name: "Gallery", href: "/dashboard/gallery", icon: FolderOpen },
-      { name: "Career", href: "/dashboard/career", icon: GraduationCap },
-      { name: "Media Library", href: "/dashboard/media", icon: Image },
-      { name: "FAQs", href: "/dashboard/faqs", icon: HelpCircle },
-      { name: "Inquiries", href: "/dashboard/inquiries", icon: MessageSquare },
-      { name: "Site Settings", href: "/dashboard/settings", icon: Settings },
-    ],
-  },
-  {
-    name: "CRM",
-    href: "/dashboard/crm",
-    icon: Contact,
-    subItems: [
-      { name: "Customer Profiling", href: "/dashboard/crm", icon: Users },
-      { name: "Sales Pipeline (Opportunities)", href: "/dashboard/crm/funnels", icon: GitBranch },
-      { name: "Projects (Delivery)", href: "/dashboard/crm/projects", icon: FolderKanban },
-      { name: "Sales Hierarchy & Team", href: "/dashboard/crm/salesmen", icon: UserCheck },
-      { name: "Meet Schedule & Re-touch", href: "/dashboard/crm/meetings", icon: CalendarClock },
-      { name: "Finances & R/Y/G Split", href: "/dashboard/crm/finances", icon: Wallet },
-      { name: "Promotional Campaigns", href: "/dashboard/crm/campaigns", icon: Megaphone },
-      { name: "Sales Machine (15 Jobs)", href: "/dashboard/crm/automations", icon: Bot },
-    ],
-  },
-  {
-    name: "Quotation & Bill",
-    href: "/dashboard/quotations",
-    icon: FileText,
-    subItems: [
-      { name: "Create Quotation", href: "/dashboard/quotations/create", icon: FilePlus },
-      { name: "Create Bill", href: "/dashboard/quotations/create-bill", icon: FilePlus },
-      { name: "Manage Quotations", href: "/dashboard/quotations", icon: Files },
-      { name: "Manage Bills", href: "/dashboard/quotations/manage-bills", icon: Receipt },
-    ],
-  },
-  {
-    name: "BizPos",
-    href: "/dashboard/bizpos/verifications",
-    icon: Globe,
-    subItems: [
-      { name: "Pending Approvals & KYC", href: "/dashboard/bizpos/verifications", icon: ShieldCheck },
-      { name: "Support Tickets", href: "/dashboard/bizpos/support-tickets", icon: LifeBuoy },
-      { name: "Live Chat Enquiries", href: "/dashboard/bizpos/live-chat", icon: MessagesSquare },
-      {
-        name: "Staff Management",
-        href: "/dashboard/bizpos/staffs",
-        icon: Users,
-        subItems: [
-          { name: "Create Staff", href: "/dashboard/bizpos/staffs/create", icon: UserPlus },
-          { name: "Staff List", href: "/dashboard/bizpos/staffs", icon: Users },
-        ],
-      },
-    ],
-  },
-];
 
 export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse }: SidebarProps) {
   const pathname = usePathname();
@@ -167,6 +50,9 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
     if (href === "/dashboard/bizpos/staffs") {
       return pathname === "/dashboard/bizpos/staffs";
     }
+    if (href === "/dashboard/bizpharma/staffs") {
+      return pathname === "/dashboard/bizpharma/staffs";
+    }
     return pathname === href || pathname.startsWith(href + "/");
   };
 
@@ -178,7 +64,7 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
     );
   };
 
-  // Expandable menus state
+  // Expandable menus state (nested submenus are scoped by `${item.name}::${sub.name}` to avoid collisions)
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {
       "Quotation & Bill": false,
@@ -187,6 +73,11 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
     MENU_ITEMS.forEach((item) => {
       if (item.subItems) {
         initial[item.name] = hasActiveSubItem(item);
+        item.subItems.forEach((sub) => {
+          if (sub.subItems) {
+            initial[`${item.name}::${sub.name}`] = hasActiveSubItem(sub);
+          }
+        });
       }
     });
     return initial;
@@ -194,10 +85,25 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
 
   // Keep active section expanded on route changes
   useEffect(() => {
-    MENU_ITEMS.forEach((item) => {
-      if (item.subItems && hasActiveSubItem(item)) {
-        setOpenMenus((prev) => ({ ...prev, [item.name]: true }));
-      }
+    setOpenMenus((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      MENU_ITEMS.forEach((item) => {
+        if (item.subItems && hasActiveSubItem(item) && !next[item.name]) {
+          next[item.name] = true;
+          changed = true;
+        }
+        item.subItems?.forEach((sub) => {
+          if (sub.subItems && hasActiveSubItem(sub)) {
+            const nestedKey = `${item.name}::${sub.name}`;
+            if (!next[nestedKey]) {
+              next[nestedKey] = true;
+              changed = true;
+            }
+          }
+        });
+      });
+      return changed ? next : prev;
     });
   }, [pathname]);
 
@@ -424,12 +330,13 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
                       const isSubActive = isRouteActive(sub.href) || isNestedActive;
 
                       if (hasNested && sub.subItems) {
-                        const isSubOpen = openMenus[sub.name] ?? isNestedActive;
+                        const nestedKey = `${item.name}::${sub.name}`;
+                        const isSubOpen = openMenus[nestedKey] ?? isNestedActive;
                         return (
-                          <div key={sub.name} className="space-y-0.5">
+                          <div key={nestedKey} className="space-y-0.5">
                             <button
                               type="button"
-                              onClick={() => toggleMenu(sub.name)}
+                              onClick={() => toggleMenu(nestedKey)}
                               className={`w-full flex items-center justify-between rounded-[4px] text-[13.4px] font-medium py-1.5 px-3 transition duration-150 cursor-pointer border-0 !border-none !shadow-none ${
                                 isNestedActive
                                   ? "!bg-blue-50/70 text-[#0167D6] dark:!bg-blue-900/20 dark:text-blue-400 font-semibold"

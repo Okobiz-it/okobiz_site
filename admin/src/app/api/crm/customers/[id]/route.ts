@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { CrmCustomerModel } from "@/models/CrmRecord";
@@ -10,6 +11,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     const decodedId = decodeURIComponent(id).trim();
     const store = getCrmStore();
@@ -43,6 +46,8 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     const decodedId = decodeURIComponent(id).trim();
     const body = await req.json();
@@ -67,7 +72,7 @@ export async function PUT(
         to_stage: body.funnel_stage,
         changed_at: new Date().toISOString(),
         changed_by: body.updated_by || body.assigned_salesman_name || "Super Admin",
-        note: body.stage_note || `Moved ${existing.funnel_stage} → ${body.funnel_stage}`,
+        note: body.stage_note || `Moved ${existing.funnel_stage} â†’ ${body.funnel_stage}`,
       });
     }
 
@@ -131,6 +136,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     const decodedId = decodeURIComponent(id).trim();
     const store = getCrmStore();

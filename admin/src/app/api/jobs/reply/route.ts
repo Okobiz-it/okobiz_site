@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -7,6 +8,8 @@ import { sendCandidateEmail } from "@/lib/email";
 
 export async function POST(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const { applicationId, to, toName, jobTitle, subject, message } = body;
 

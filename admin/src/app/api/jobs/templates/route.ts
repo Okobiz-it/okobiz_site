@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -45,6 +46,8 @@ const DEFAULT_TEMPLATES_SEED = [
 
 export async function GET() {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const db = await connectDB();
     if (db) {
       let templates = await EmailTemplate.find().sort({ createdAt: 1 });
@@ -69,6 +72,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     if (!body.name || !body.subject || !body.body) {
       return NextResponse.json(
@@ -112,6 +117,8 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const { _id, ...updates } = body;
     if (!_id) {
@@ -153,6 +160,8 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {

@@ -2,45 +2,12 @@
 
 import React, { useRef, useState } from "react";
 import {
-  Image as ImageIcon,
-  Video,
-  UploadCloud,
-  Trash2,
-  Loader2,
-  Film,
-  CheckCircle2,
-  Play,
-  Eye,
-  Images,
-  Sparkles,
-  X,
+  Image as ImageIcon, Video, UploadCloud, Trash2, Loader2, Film,
+  CheckCircle2, Play, Eye, Images, Sparkles, X,
 } from "lucide-react";
 
-export interface MediaShowcaseProps {
-  mediaType: "image" | "video";
-  onMediaTypeChange: (type: "image" | "video") => void;
-  // Multiple images & front thumbnail
-  images: string[];
-  featuredImage?: string; // Primary image / thumbnail / photo
-  onImagesChange: (images: string[], featuredImage: string) => void;
-  // Video settings
-  video?: string; // Direct MP4 video URL
-  youtubeUrl?: string; // YouTube URL
-  videoThumbnail?: string; // Custom video cover
-  onVideoChange: (updates: { video?: string; youtubeUrl?: string; videoThumbnail?: string }) => void;
-  title?: string;
-}
-
-function isYouTubeUrl(url?: string): boolean {
-  if (!url) return false;
-  return /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/.test(url);
-}
-
-function getYouTubeEmbedUrl(url?: string): string | null {
-  if (!url) return null;
-  const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
-}
+import { type MediaShowcaseProps, isYouTubeUrl, getYouTubeEmbedUrl, uploadMediaFiles, uploadSingleMediaFile } from "./mediaShowcaseHelpers";
+export { type MediaShowcaseProps };
 
 export function MediaShowcase({
   mediaType,
@@ -69,39 +36,14 @@ export function MediaShowcase({
   const hasVideo = hasYoutube || hasMp4;
   const totalAssets = images.length + (hasVideo ? 1 : 0);
 
-  // Upload single file helper
-  const uploadFile = async (file: File): Promise<string | null> => {
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.success && data.url) {
-        return data.url;
-      }
-      alert(data.error || "Upload failed");
-      return null;
-    } catch (err: any) {
-      console.error("Upload error:", err);
-      alert("Failed to upload file. Please check connection.");
-      return null;
-    }
-  };
-
   // Multiple Images Upload
   const handleMultipleImagesUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setUploadingImages(true);
-    setUploadProgress(`Uploading 1 of ${files.length}...`);
+    setUploadProgress(`Uploading ${files.length} image(s)...`);
 
     try {
-      const newUrls: string[] = [];
-      for (let i = 0; i < files.length; i++) {
-        setUploadProgress(`Uploading ${i + 1} of ${files.length}...`);
-        const url = await uploadFile(files[i]);
-        if (url) newUrls.push(url);
-      }
-
+      const newUrls = await uploadMediaFiles(files);
       if (newUrls.length > 0) {
         const merged = [...images, ...newUrls];
         const newFeatured = effectiveFeatured || merged[0];
@@ -136,7 +78,7 @@ export function MediaShowcase({
     if (hasYoutube) return;
     setUploadingVideo(true);
     try {
-      const url = await uploadFile(file);
+      const url = await uploadSingleMediaFile(file);
       if (url) {
         onVideoChange({ video: url, youtubeUrl: "" });
         onMediaTypeChange("video");
@@ -151,7 +93,7 @@ export function MediaShowcase({
   const handleVideoThumbnailUpload = async (file: File) => {
     setUploadingThumbnail(true);
     try {
-      const url = await uploadFile(file);
+      const url = await uploadSingleMediaFile(file);
       if (url) {
         onVideoChange({ videoThumbnail: url });
       }
@@ -207,7 +149,7 @@ export function MediaShowcase({
         </div>
       </div>
 
-      {/* ── TAB 1: STILL IMAGES (MULTI-IMAGE GALLERY & THUMBNAIL SELECTOR) ── */}
+      {/* --- TAB 1: STILL IMAGES (MULTI-IMAGE GALLERY & THUMBNAIL SELECTOR) --- */}
       {mediaType === "image" && (
         <div className="space-y-3.5">
           <div className="flex items-center justify-between">
@@ -298,7 +240,7 @@ export function MediaShowcase({
                       {/* Front Thumbnail Badge */}
                       {isFront && (
                         <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded-[3px] bg-[#0167D6] text-white text-[9px] font-bold shadow flex items-center gap-0.5">
-                          <span>★ Front</span>
+                          <span>â˜… Front</span>
                         </div>
                       )}
 
@@ -337,7 +279,7 @@ export function MediaShowcase({
         </div>
       )}
 
-      {/* ── TAB 2: VIDEO / DEMO (YOUTUBE + DIRECT MP4 + CUSTOM THUMBNAIL) ── */}
+      {/* --- TAB 2: VIDEO / DEMO (YOUTUBE + DIRECT MP4 + CUSTOM THUMBNAIL) --- */}
       {mediaType === "video" && (
         <div className="space-y-4">
           {/* Slot 1: YouTube Video URL */}

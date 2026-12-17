@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { CrmSalesmanModel } from "@/models/CrmRecord";
@@ -7,6 +8,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const store = getCrmStore();
     let salesmen: any[] = [];
     const db = await connectDB();
@@ -24,6 +27,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     if (!body.name?.trim()) {
       return NextResponse.json({ success: false, message: "Salesman name required" }, { status: 400 });
@@ -52,6 +57,8 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const id = String(body._id || body.id || "");
     if (!id) {
@@ -92,6 +99,8 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id") || "";
     const store = getCrmStore();

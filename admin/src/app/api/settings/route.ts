@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -22,6 +23,8 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const store = getDataStore();
     store.settings = { ...store.settings, ...body };

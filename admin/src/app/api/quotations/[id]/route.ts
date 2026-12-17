@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -10,6 +11,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
       return NextResponse.json(
@@ -106,6 +109,8 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
       return NextResponse.json(
@@ -252,6 +257,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
       return NextResponse.json(
@@ -332,6 +339,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
       return NextResponse.json(

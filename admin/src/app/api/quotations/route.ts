@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -55,6 +56,8 @@ function sortByCreatedDesc(list: any[]): any[] {
 
 export async function GET(req: NextRequest) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const search = (searchParams.get("search") || "").toLowerCase().trim();
     const status = searchParams.get("status") || "";
@@ -123,6 +126,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const store = getDataStore();
     if (!store.quotations) store.quotations = [];

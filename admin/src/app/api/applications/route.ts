@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -7,6 +8,8 @@ import JobOpening from "@/models/JobOpening";
 
 export async function GET(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const jobId = searchParams.get("jobId");
     const status = searchParams.get("status");
@@ -125,6 +128,8 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const { _id, ...updates } = body;
     if (!_id) return NextResponse.json({ success: false, message: "Application ID is required" }, { status: 400 });
@@ -159,6 +164,8 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "ID is required" }, { status: 400 });

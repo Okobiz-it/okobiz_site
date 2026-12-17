@@ -6,6 +6,10 @@ import { getDataStore, saveDatastore } from "@/lib/dataStore";
 import { connectDB } from "@/lib/mongodb";
 import MediaAsset from "@/models/MediaAsset";
 import { uploadToCloudinary, deleteFromCloudinary } from "@/lib/cloudinary";
+import { requireAdmin } from "@/lib/auth";
+
+const ALLOWED_IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
+const ALLOWED_VIDEO_EXTS = new Set([".mp4", ".webm", ".mov", ".ogg", ".avi", ".mkv"]);
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
 const MAX_VIDEO_SIZE = 200 * 1024 * 1024; // 200 MB
@@ -13,6 +17,9 @@ const MAX_PDF_SIZE = 50 * 1024 * 1024; // 50 MB
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+
     const formData = await req.formData();
     const file = formData.get("file") as File;
     const customName = formData.get("name") as string;
@@ -34,9 +41,14 @@ export async function POST(req: Request) {
     if (ext === ".pdf") {
       mediaType = "pdf";
       cloudinaryResourceType = "raw";
-    } else if ([".mp4", ".webm", ".mov", ".ogg", ".avi", ".mkv"].includes(ext)) {
+    } else if (ALLOWED_VIDEO_EXTS.has(ext)) {
       mediaType = "video";
       cloudinaryResourceType = "video";
+    } else if (!ALLOWED_IMAGE_EXTS.has(ext)) {
+      return NextResponse.json(
+        { success: false, message: `Unsupported file type (${ext || "unknown"}).` },
+        { status: 400 }
+      );
     }
 
     // Enforce file size limits: 5MB for images, 200MB for videos, 50MB for PDFs

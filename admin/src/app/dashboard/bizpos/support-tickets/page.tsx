@@ -23,6 +23,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/lib/toast";
 import { CrmPagination } from "@/components/crm/crm-ui";
+import SupportTicketThreadModal from "@/components/biz-shared/SupportTicketThreadModal";
+import BizPosTicketTable from "./BizPosTicketTable";
 
 interface TicketReply {
   id?: number | string;
@@ -429,276 +431,53 @@ export default function BizPosSupportTicketsPage() {
       </Card>
 
       {/* Tickets Table */}
-      <Card className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50/90 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500">
-              <tr>
-                <th className="py-3 px-4">Ticket No</th>
-                <th className="py-3 px-3">Business Name</th>
-                <th className="py-3 px-3">User</th>
-                <th className="py-3 px-3">Subject</th>
-                <th className="py-3 px-3">Category</th>
-                <th className="py-3 px-3">Priority</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3">Last Updated</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {loading ? (
-                <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-400">
-                    Loading support tickets...
-                  </td>
-                </tr>
-              ) : tickets.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-400">
-                    No support tickets found.
-                  </td>
-                </tr>
-              ) : (
-                tickets.map((t) => {
-                  const replyCount = t._count?.replies ?? t.replies?.length ?? 0;
-                  const unreadCount = Number(t.unread_count || 0);
-
-                  return (
-                    <tr
-                      key={String(t.id)}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition"
-                    >
-                      <td className="py-3 px-4 font-mono font-bold text-[#0167D6] whitespace-nowrap">
-                        {t.ticket_no || `TCK-${t.id}`}
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                          <Store className="w-3.5 h-3.5 text-slate-500" />
-                          {t.business?.name || "—"}
-                        </div>
-                        {t.business?.contact_number && (
-                          <div className="text-[10px] text-slate-600 dark:text-slate-400 font-mono">
-                            {t.business.contact_number}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="font-medium text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                          <User className="w-3 h-3 text-slate-500" />
-                          {t.user?.name || "—"}
-                        </div>
-                        {t.user?.email && (
-                          <div className="text-[10px] text-slate-600 dark:text-slate-400">{t.user.email}</div>
-                        )}
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="font-bold text-slate-900 dark:text-white max-w-[220px] truncate">
-                          {t.subject || "Support Request"}
-                        </div>
-                        {t.message && (
-                          <div className="text-[11px] text-slate-600 dark:text-slate-400 max-w-[220px] truncate">
-                            {t.message}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-3">
-                        <Badge className="text-[10px] bg-red-50 text-red-700 border-red-200 gap-1">
-                          <Bug className="w-2.5 h-2.5" />
-                          {t.category || "General"}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-3">
-                        <select
-                          value={String(t.priority || "MEDIUM").toUpperCase()}
-                          onChange={(e) => handlePriorityChange(t, e.target.value)}
-                          className={`h-7 rounded-full border px-2 text-[10px] font-bold cursor-pointer ${getPriorityClass(
-                            t.priority
-                          )}`}
-                        >
-                          {TICKET_PRIORITIES.map((p) => (
-                            <option key={p} value={p}>
-                              {p}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 px-3">
-                        <select
-                          value={String(t.status || "PENDING").toUpperCase()}
-                          onChange={(e) => handleStatusChange(t, e.target.value)}
-                          className={`h-7 rounded-lg border px-2 text-[11px] font-semibold cursor-pointer ${getStatusClass(
-                            t.status
-                          )}`}
-                        >
-                          {TICKET_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        {t.updated_at || t.created_at
-                          ? new Date(String(t.updated_at || t.created_at)).toLocaleString()
-                          : "—"}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="relative inline-block">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openThread(t)}
-                            className="h-7 px-2.5 text-[11px] border-blue-200 text-[#0167D6] hover:bg-blue-50 cursor-pointer"
-                          >
-                            <MessageSquare className="w-3 h-3 mr-1" /> Reply ({replyCount})
-                          </Button>
-                          {unreadCount > 0 && (
-                            <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 !text-white text-[9px] font-bold flex items-center justify-center">
-                              {unreadCount}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-        <CrmPagination
-          currentPage={page}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          startIndex={totalItems === 0 ? 0 : (page - 1) * limit + 1}
-          endIndex={Math.min(page * limit, totalItems)}
-          itemLabel="tickets"
-          onPageChange={setPage}
-        />
-      </Card>
+      <BizPosTicketTable<SupportTicket>
+        loading={loading}
+        tickets={tickets}
+        statuses={TICKET_STATUSES}
+        priorities={TICKET_PRIORITIES}
+        getStatusClass={getStatusClass}
+        getPriorityClass={getPriorityClass}
+        onPriorityChange={handlePriorityChange}
+        onStatusChange={handleStatusChange}
+        onOpenThread={openThread}
+        page={page}
+        limit={limit}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        onPageChange={setPage}
+      />
 
       {/* Threaded Conversation Modal */}
-      {activeTicket && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden max-h-[88vh] flex flex-col">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#0167D6]">
-                    {activeTicket.ticket_no || `TCK-${activeTicket.id}`}
-                  </span>
-                  <Badge className={`text-[10px] ${getStatusClass(activeTicket.status)}`}>
-                    {activeTicket.status || "PENDING"}
-                  </Badge>
-                  <Badge className={`text-[10px] ${getPriorityClass(activeTicket.priority)}`}>
-                    {activeTicket.priority || "MEDIUM"}
-                  </Badge>
-                </div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">
-                  {activeTicket.subject}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTicket(null)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3 overflow-y-auto flex-1 min-h-0 text-xs">
-              {/* Original Message */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="flex justify-between text-[10px] text-slate-400 mb-1">
-                  <strong className="text-slate-700 dark:text-slate-300">
-                    {activeTicket.user?.name || "Tenant User"} (
-                    {activeTicket.business?.name || "Business"})
-                  </strong>
-                  <span>
-                    {activeTicket.created_at
-                      ? new Date(activeTicket.created_at).toLocaleString()
-                      : ""}
-                  </span>
-                </div>
-                <div className="whitespace-pre-wrap text-slate-700 dark:text-slate-300">
-                  {activeTicket.message || "—"}
-                </div>
-                {Array.isArray(activeTicket.attachments) && activeTicket.attachments.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {activeTicket.attachments.map((att, idx) => (
-                      <a key={idx} href={att} target="_blank" rel="noreferrer">
-                        <img
-                          src={att}
-                          alt={`Attachment ${idx + 1}`}
-                          className="h-24 w-32 object-cover rounded-lg border border-slate-200"
-                        />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Replies Thread */}
-              {loadingThread ? (
-                <div className="py-4 text-center text-slate-400">Loading replies...</div>
-              ) : threadReplies.length === 0 ? (
-                <div className="py-4 text-center text-slate-400">No replies yet.</div>
-              ) : (
-                threadReplies.map((r, idx) => {
-                  const isAdmin =
-                    String(r.sender_type || "").toUpperCase() === "SUPER_ADMIN" ||
-                    String(r.sender?.role || "").toUpperCase() === "SUPER_ADMIN";
-                  return (
-                    <div
-                      key={String(r.id || idx)}
-                      className={`p-3.5 rounded-xl border ${
-                        isAdmin
-                          ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900 ml-6"
-                          : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 mr-6"
-                      }`}
-                    >
-                      <div className="flex justify-between text-[10px] text-slate-600 dark:text-slate-400 mb-1">
-                        <strong className={isAdmin ? "text-[#0167D6]" : "text-slate-800 dark:text-slate-200"}>
-                          {r.sender?.name || (isAdmin ? "Super Admin" : "Customer")}
-                        </strong>
-                        <span>
-                          {r.created_at ? new Date(r.created_at).toLocaleString() : ""}
-                        </span>
-                      </div>
-                      <div className="whitespace-pre-wrap text-slate-800 dark:text-slate-200">
-                        {r.message || ""}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <form
-              onSubmit={handleSendReply}
-              className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 flex gap-2"
-            >
-              <Input
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Write a reply to this support ticket..."
-                className="text-xs bg-white dark:bg-slate-900"
-                required
-              />
-              <Button
-                type="submit"
-                disabled={sendingReply}
-                className="bg-[#0167D6] hover:bg-blue-700 !text-white text-xs cursor-pointer shrink-0"
-              >
-                <Send className="w-3.5 h-3.5 mr-1.5" />
-                {sendingReply ? "Sending..." : "Send Reply"}
-              </Button>
-            </form>
-          </div>
-        </div>
-      )}
+      <SupportTicketThreadModal
+        ticket={
+          activeTicket
+            ? {
+                id: activeTicket.id,
+                ticket_no: activeTicket.ticket_no,
+                subject: activeTicket.subject,
+                message: activeTicket.message,
+                status: activeTicket.status,
+                priority: activeTicket.priority,
+                created_at: activeTicket.created_at,
+                authorLabel: activeTicket.user?.name || "Tenant User",
+                tenantLabel: activeTicket.business?.name || "Business",
+                attachmentUrls: Array.isArray(activeTicket.attachments)
+                  ? activeTicket.attachments
+                  : [],
+              }
+            : null
+        }
+        replies={threadReplies}
+        loadingThread={loadingThread}
+        replyText={replyText}
+        sendingReply={sendingReply}
+        getStatusClass={getStatusClass}
+        getPriorityClass={getPriorityClass}
+        onReplyTextChange={setReplyText}
+        onClose={() => setActiveTicket(null)}
+        onSendReply={handleSendReply}
+      />
     </div>
   );
 }

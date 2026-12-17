@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore } from "@/lib/dataStore";
@@ -12,6 +13,8 @@ import ProductItem from "@/models/ProductItem";
 
 export async function GET() {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const store = getDataStore();
     const stats = {
       clients: store.clients.length,

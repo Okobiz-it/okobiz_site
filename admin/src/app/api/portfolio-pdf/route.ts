@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -48,6 +49,8 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const updatedPdf = {
       heading: (body.heading || "").trim() || DEFAULT_PORTFOLIO_PDF.heading,
@@ -109,5 +112,7 @@ export async function PUT(req: Request) {
 }
 
 export async function POST(req: Request) {
-  return PUT(req);
+  
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;return PUT(req);
 }

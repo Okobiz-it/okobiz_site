@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
@@ -8,6 +9,8 @@ import { DEFAULT_UNIFIED_TERMS_AND_CONDITIONS } from "@/components/quotation/quo
 
 export async function GET() {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     let savedTerms: string | undefined;
 
     // 1. Try fetching from MongoDB SiteSetting
@@ -50,6 +53,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const defaultTerms = body.defaultTerms;
 
@@ -96,6 +101,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  return POST(req);
+  
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;return POST(req);
 }
 

@@ -32,6 +32,8 @@ import {
   PaymentLikelihoodRYG,
 } from "@/types/crm";
 import { CrmAvatar, CrmPageHeader, CrmPagination, paginateList, STAGE_ACCENTS } from "@/components/crm/crm-ui";
+import { CrmCustomerTable } from "./CrmCustomerTable";
+import { CrmCustomerModals } from "./CrmCustomerModals";
 
 const MODAL_LEAD_STAGES: { code: FunnelStageCode; label: string }[] = [
   { code: "Suspect", label: "Suspect" },
@@ -427,241 +429,35 @@ export default function CrmCustomerProfilingPage() {
       </Card>
 
       {/* Directory Table */}
-      <Card className="border border-slate-200/90 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-2xs rounded-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50/80 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-bold text-[10px] tracking-wider">
-              <tr>
-                <th className="py-3.5 px-4">Customer &amp; Contact</th>
-                <th className="py-3.5 px-4">Industry &amp; Requirements</th>
-                <th className="py-3.5 px-4">Lead Stage</th>
-                <th className="py-3.5 px-4">Monthly R/Y/G</th>
-                <th className="py-3.5 px-4">Original Owner</th>
-                <th className="py-3.5 px-4 text-right">Financial Progress</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {loading ? (
-                <tr><td colSpan={7} className="py-12 text-center text-slate-500">Loading customer profiles...</td></tr>
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={7} className="py-12 text-center text-slate-500">No customers matched your criteria.</td></tr>
-              ) : (
-                pagination.pageItems.map((c) => {
-                  const id = String(c._id || c.customer_code);
-                  const stageMeta = FUNNEL_STAGES.find((s) => s.code === c.funnel_stage) || FUNNEL_STAGES[0];
-                  const accent = STAGE_ACCENTS[c.funnel_stage || "Suspect"];
-                  const rygMeta = PAYMENT_RYG_META[c.payment_tier_ryg || "Y"];
-                  const pctPaid = c.deal_value > 0 ? Math.min(100, Math.round((c.paid_amount / c.deal_value) * 100)) : 0;
+      <CrmCustomerTable
+        loading={loading}
+        filteredCount={filtered.length}
+        pagination={pagination}
+        salesmen={salesmen}
+        handleRygChange={handleRygChange}
+        handleAssignSalesman={handleAssignSalesman}
+        handleDelete={handleDelete}
+        setCurrentPage={setCurrentPage}
+      />
 
-                  return (
-                    <tr key={id} className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <CrmAvatar name={c.customer_name} size="md" tone="blue" />
-                          <div className="min-w-0">
-                            <Link href={`/dashboard/crm/customers/${encodeURIComponent(id)}`} className="font-bold text-slate-900 dark:text-white hover:text-[#0167D6] block truncate">
-                              {c.customer_name}
-                            </Link>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-1.5 truncate">
-                              <span className="font-mono text-[#0167D6] font-semibold">{c.customer_code}</span>
-                              <span>·</span>
-                              <span>{c.phone}</span>
-                              {c.city && <><span>·</span><span>{c.city}</span></>}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span className="truncate max-w-[165px]">{c.industry}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 truncate max-w-[190px] mt-0.5">{c.software_interest || "—"}</div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${accent.pill}`}>
-                          {stageMeta.shortTitle}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <select
-                          value={c.payment_tier_ryg || "Y"}
-                          onChange={(e) => handleRygChange(c, e.target.value as PaymentLikelihoodRYG)}
-                          className={`h-7 rounded-full border px-2.5 text-[11px] font-semibold cursor-pointer outline-hidden ${rygMeta.badgeClass}`}
-                        >
-                          <option value="G">G · Definite</option>
-                          <option value="Y">Y · Uncertain</option>
-                          <option value="R">R · Can&apos;t Pay</option>
-                        </select>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <select
-                          value={c.assigned_salesman_id || ""}
-                          onChange={(e) => handleAssignSalesman(c, e.target.value)}
-                          className="h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 px-2.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 max-w-[160px] cursor-pointer"
-                        >
-                          <option value="">{c.assigned_salesman_name || "Unassigned"}</option>
-                          {salesmen.map((sm) => (
-                            <option key={String(sm._id)} value={String(sm._id)}>{sm.name}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono min-w-[140px]">
-                        <div className="font-bold text-slate-900 dark:text-white">৳ {(c.deal_value || 0).toLocaleString("en-IN")}</div>
-                        <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden my-1">
-                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pctPaid}%` }} />
-                        </div>
-                        <div className="text-[10px] text-slate-500">
-                          {c.due_amount > 0 ? <span className="text-amber-600 font-semibold">Due: ৳ {c.due_amount.toLocaleString("en-IN")}</span> : <span className="text-emerald-600 font-semibold">Cleared</span>}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <Link href={`/dashboard/crm/customers/${encodeURIComponent(id)}`} title="Edit Customer & Add Opportunity">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 hover:text-[#0167D6] hover:bg-blue-50 cursor-pointer">
-                              <Edit className="w-4 h-4" />
-                            </Button>
-                          </Link>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" onClick={() => handleDelete(id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-        <CrmPagination
-          currentPage={pagination.currentPage}
-          totalPages={pagination.totalPages}
-          totalItems={pagination.totalItems}
-          startIndex={pagination.startIndex}
-          endIndex={pagination.endIndex}
-          onPageChange={setCurrentPage}
-        />
-      </Card>
-
-      {/* Bare-Minimum Add Customer Modal */}
-      {showCreate && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">Add Customer Profile</h2>
-                <p className="text-[11px] text-slate-500">
-                  <span className="font-mono text-[#0167D6] font-semibold">{nextCode}</span> · Auto-assigned to{" "}
-                  <strong>{loggedUser.name || "Logged-in Salesperson"}</strong>
-                </p>
-              </div>
-              <button onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
-
-            <form onSubmit={handleCreate} className="space-y-3 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="font-semibold block mb-1">Full Name *</label>
-                  <Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="e.g. Tariqul Islam" required />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="font-semibold block mb-1">Address</label>
-                  <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="House, Road, Area" />
-                </div>
-                <div>
-                  <label className="font-semibold block mb-1">City</label>
-                  <Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Dhaka" />
-                </div>
-                <div>
-                  <label className="font-semibold block mb-1">Phone Number *</label>
-                  <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="017XXXXXXXX" required />
-                </div>
-                <div>
-                  <label className="font-semibold block mb-1">Email</label>
-                  <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="client@example.com" />
-                </div>
-                <div>
-                  <label className="font-semibold block mb-1">Lead Stage</label>
-                  <select
-                    value={form.lead_stage}
-                    onChange={(e) => setForm({ ...form, lead_stage: e.target.value as FunnelStageCode })}
-                    className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 bg-white dark:bg-slate-950"
-                  >
-                    {MODAL_LEAD_STAGES.map((st) => (
-                      <option key={st.code} value={st.code}>{st.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="font-semibold block mb-1">Project / Requirements <span className="text-slate-400 font-normal">(Optional)</span></label>
-                  <textarea
-                    rows={2}
-                    value={form.requirements}
-                    onChange={(e) => setForm({ ...form, requirements: e.target.value })}
-                    placeholder="Project name or software requirements..."
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 bg-white dark:bg-slate-950"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-                <Button type="submit" disabled={creating} className="bg-[#0167D6] text-white">
-                  {creating ? "Checking & Saving..." : "Save Profile"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Import with CSV Modal */}
-      {showCsvModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">Import Customers with CSV</h2>
-                <p className="text-[11px] text-slate-500">Columns: Full Name, Address, City, Phone Number, Email, Lead Stage</p>
-              </div>
-              <button onClick={() => setShowCsvModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-              <div>
-                <p className="font-bold text-slate-800 dark:text-slate-200">1. Download Dummy CSV Template</p>
-                <p className="text-[11px] text-slate-500">Paste your customer rows into this template before uploading</p>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={handleDownloadDummyCsv} className="h-8 text-xs shrink-0 cursor-pointer">
-                <Download className="w-3.5 h-3.5 mr-1.5 text-[#0167D6]" /> Dummy CSV
-              </Button>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <label className="font-semibold block">2. Upload Filled CSV File</label>
-              <Input type="file" accept=".csv,text/csv" onChange={handleCsvFileSelect} className="cursor-pointer" />
-              {csvRows.length > 0 && (
-                <p className="text-emerald-600 font-semibold">
-                  Ready to import {csvRows.length} row(s). Duplicates will be automatically skipped.
-                </p>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <Button type="button" variant="outline" onClick={() => setShowCsvModal(false)}>Cancel</Button>
-              <Button
-                type="button"
-                disabled={csvRows.length === 0 || importingCsv}
-                onClick={handleCsvImportSubmit}
-                className="bg-[#0167D6] text-white"
-              >
-                {importingCsv ? "Importing..." : `Import ${csvRows.length || ""} Customers`}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CrmCustomerModals
+        showCreate={showCreate}
+        setShowCreate={setShowCreate}
+        nextCode={nextCode}
+        loggedUser={loggedUser}
+        form={form}
+        setForm={setForm}
+        MODAL_LEAD_STAGES={MODAL_LEAD_STAGES}
+        creating={creating}
+        handleCreate={handleCreate}
+        showCsvModal={showCsvModal}
+        setShowCsvModal={setShowCsvModal}
+        handleDownloadDummyCsv={handleDownloadDummyCsv}
+        handleCsvFileSelect={handleCsvFileSelect}
+        csvRows={csvRows}
+        importingCsv={importingCsv}
+        handleCsvImportSubmit={handleCsvImportSubmit}
+      />
     </div>
   );
 }

@@ -4,124 +4,22 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Server,
-  ArrowLeft,
-  Save,
-  Loader2,
-  UploadCloud,
-  ImageIcon,
-  Plus,
-  Trash2,
-  Sparkles,
-  Layers,
-  HelpCircle,
-  Tag,
-  ExternalLink,
-  Video,
-  Play,
-  CheckCircle2,
-  Check,
-  X,
-  Edit2,
-  Eye,
-  EyeOff,
-  Film,
-  Calendar,
-  Settings,
-  AlertCircle
+  Save, Loader2, ArrowLeft, Sparkles, Plus, Trash2, Award, Eye, Power,
+  Server, EyeOff, ExternalLink, Settings, Tag, HelpCircle,
 } from "lucide-react";
+import { isYouTubeUrl } from "@/lib/youtube";
+import { createSlug } from "@/lib/slug";
+import { getClientLink } from "@/lib/clientUrl";
 import RichTextEditor from "@/components/RichTextEditor";
 import TechnologyIconPicker from "@/components/TechnologyIconPicker";
-import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { createSlug } from "@/lib/slug";
-import { toast } from "@/lib/toast";
 import { Textarea } from "@/components/ui/textarea";
-import { MediaShowcase } from "@/components/MediaShowcase";
-import { getClientLink } from "@/lib/clientUrl";
-import AmenitiesManager, { AmenityData } from "./AmenitiesManager";
+import AmenitiesManager from "./AmenitiesManager";
+import { toast } from "@/lib/toast";
+import { type WhyChooseItem, type PricingPlanForm, type ServiceFormData, DEFAULT_FORM, buildServicePayload } from "./serviceFormTypes";
+import { ServiceMediaSidebar } from "./ServiceMediaSidebar";
+import { ServicePricingTab } from "./ServicePricingTab";
 
-export interface WhyChooseItem {
-  title: string;
-  desc: string;
-}
-
-export interface PricingPlanForm {
-  name: string;
-  price: number;
-  discountPrice?: number;
-  period?: string;
-  badge?: string;
-  description?: string;
-  featuresText: string;
-  isPopular?: boolean;
-}
-
-export interface ServiceFormData {
-  _id?: string;
-  title: string;
-  slug: string;
-  isActive: boolean;
-  image: string;
-  thumbnail: string;
-  mediaType: "image" | "video";
-  images: string[];
-  video: string;
-  videoThumbnail: string;
-  youtubeUrl: string;
-  bannerImage: string;
-  bannerSubtitle: string;
-  shortDesc: string;
-  fullDesc: string;
-  featuresText: string;
-  whyChooseUs: WhyChooseItem[];
-  techStackText: string;
-  techStack: string[];
-  pricingPlans: PricingPlanForm[];
-  amenities: AmenityData[];
-  adMediaHighlights: any[];
-  eventHighlights: any[];
-  order: number;
-}
-
-const DEFAULT_FORM: ServiceFormData = {
-  title: "",
-  slug: "",
-  isActive: true,
-  image: "",
-  thumbnail: "",
-  mediaType: "image",
-  images: [],
-  video: "",
-  videoThumbnail: "",
-  youtubeUrl: "",
-  bannerImage: "",
-  bannerSubtitle: "",
-  shortDesc: "",
-  fullDesc: "",
-  featuresText: "",
-  whyChooseUs: [
-    { title: "Expert Engineering Team", desc: "Highly skilled developers with deep domain specialization and proven delivery records." },
-    { title: "Tailored Architecture", desc: "Custom designed to align with your exact business operations and conversion goals." }
-  ],
-  techStackText: "React, Next.js, TypeScript, Node.js, Tailwind CSS",
-  techStack: ["React", "Next.js", "TypeScript", "Node.js", "Tailwind CSS"],
-  pricingPlans: [
-    {
-      name: "Starter Package",
-      price: 15000,
-      discountPrice: 12000,
-      period: "One-Time Setup",
-      badge: "Standard",
-      description: "Ideal for startups and growing businesses looking to establish a reliable foundation.",
-      featuresText: "Core Setup & Integration\nResponsive Modern Layout\nOn-Page SEO Optimization\n1 Month Complimentary Maintenance",
-      isPopular: false
-    }
-  ],
-  amenities: [],
-  adMediaHighlights: [],
-  eventHighlights: [],
-  order: 1
-};
+export { type WhyChooseItem, type PricingPlanForm, type ServiceFormData };
 
 interface ServiceFormProps {
   initialData?: any;
@@ -216,65 +114,9 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
     }
   };
 
-  // ─────────────────────────────────────────────────────────────
+  // ---
   // PRICING PLANS MODAL
-  // ─────────────────────────────────────────────────────────────
-  const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
-  const [editingPlanIndex, setEditingPlanIndex] = useState<number | null>(null);
-  const [planDraft, setPlanDraft] = useState<PricingPlanForm>({
-    name: "",
-    price: 0,
-    period: "One-Time Setup",
-    discountPrice: 0,
-    description: "",
-    featuresText: "",
-    isPopular: false
-  });
-
-  const handleOpenAddPlan = () => {
-    setPlanDraft({
-      name: `Package #${form.pricingPlans.length + 1}`,
-      price: 25000,
-      period: "One-Time Setup",
-      discountPrice: 20000,
-      description: "Full suite service offering.",
-      featuresText: "Priority Cloud Deployment\nDedicated Account Manager\n3 Months Maintenance",
-      isPopular: false
-    });
-    setEditingPlanIndex(null);
-    setIsPlanModalOpen(true);
-  };
-
-  const handleOpenEditPlan = (idx: number) => {
-    setPlanDraft({ ...form.pricingPlans[idx] });
-    setEditingPlanIndex(idx);
-    setIsPlanModalOpen(true);
-  };
-
-  const handleSavePlanDraft = () => {
-    if (!planDraft.name.trim()) {
-      toast.error("Please provide a package name");
-      return;
-    }
-    setForm((prev) => {
-      const nextPlans = [...prev.pricingPlans];
-      if (editingPlanIndex !== null && editingPlanIndex >= 0) {
-        nextPlans[editingPlanIndex] = planDraft;
-      } else {
-        nextPlans.push(planDraft);
-      }
-      return { ...prev, pricingPlans: nextPlans };
-    });
-    setIsPlanModalOpen(false);
-  };
-
-  const handleRemovePricingPlan = (index: number) => {
-    setForm((prev) => ({
-      ...prev,
-      pricingPlans: prev.pricingPlans.filter((_, i) => i !== index)
-    }));
-  };
-
+  // ---
   const handleAddWhyChoose = () => {
     setForm((prev) => ({
       ...prev,
@@ -297,9 +139,9 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
     });
   };
 
-  // ─────────────────────────────────────────────────────────────
+  // ---
   // SUBMISSION
-  // ─────────────────────────────────────────────────────────────
+  // ---
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!form.title.trim()) {
@@ -310,50 +152,7 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
     setSaving(true);
     const toastId = toast.loading("Updating service landing page...");
 
-    const activeVideo = form.youtubeUrl.trim() || form.video.trim();
-    const ytThumb = form.youtubeUrl ? getYouTubeThumbnailUrl(form.youtubeUrl) || "" : "";
-    const activeVideoThumb = form.videoThumbnail?.trim() || ytThumb;
-
-    const primaryThumb = form.mediaType === "video" && activeVideoThumb
-      ? activeVideoThumb
-      : (form.thumbnail || form.image || form.images[0] || "");
-
-    const payload = {
-      _id: form._id,
-      title: form.title.trim(),
-      slug: form.slug.trim(),
-      isActive: Boolean(form.isActive),
-      image: primaryThumb,
-      thumbnail: primaryThumb,
-      mediaType: form.mediaType,
-      images: form.images.length > 0 ? form.images : (primaryThumb ? [primaryThumb] : []),
-      video: activeVideo,
-      videoThumbnail: activeVideoThumb,
-      bannerImage: form.bannerImage,
-      bannerSubtitle: form.bannerSubtitle.trim(),
-      shortDesc: form.shortDesc.trim(),
-      fullDesc: form.fullDesc,
-      features: form.featuresText.split("\n").map((f) => f.trim()).filter(Boolean),
-      whyChooseUs: form.whyChooseUs.filter((w) => w.title.trim() || w.desc.trim()),
-      techStack: form.techStack && form.techStack.length > 0
-        ? form.techStack
-        : form.techStackText.split(",").map((t) => t.trim()).filter(Boolean),
-      pricingPlans: form.pricingPlans.map((p) => ({
-        name: p.name.trim() || "Standard Plan",
-        price: Number(p.price) || 0,
-        discountPrice: Number(p.discountPrice) || 0,
-        period: p.period?.trim() || "One-Time Setup",
-        badge: p.badge?.trim() || "",
-        description: p.description?.trim() || "",
-        features: p.featuresText.split("\n").map((f) => f.trim()).filter(Boolean),
-        isPopular: Boolean(p.isPopular)
-      })),
-      amenities: form.amenities,
-      adMediaHighlights: form.adMediaHighlights,
-      eventHighlights: form.eventHighlights,
-      order: Number(form.order) || 1
-    };
-
+    const payload = buildServicePayload(form);
     try {
       const res = await fetch("/api/services", {
         method: "PUT",
@@ -382,7 +181,7 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
 
   return (
     <div className="w-full space-y-6 pb-20">
-      {/* ════════════════════════ TOP ACTION BAR ════════════════════════ */}
+      {/* ------------------------------------------------------------------------ TOP ACTION BAR ------------------------------------------------------------------------ */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-[#131417] p-4 rounded-[4px] border border-slate-200 dark:border-gray-800 shadow-xs">
         <div className="flex items-center gap-3">
           <Link
@@ -458,7 +257,7 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
         </div>
       </div>
 
-      {/* ════════════════════════ TAB NAVIGATION ════════════════════════ */}
+      {/* ------------------------------------------------------------------------ TAB NAVIGATION ------------------------------------------------------------------------ */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-gray-800">
         <button
           type="button"
@@ -508,7 +307,7 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
         </button>
       </div>
 
-      {/* ════════════════════════ TAB 1: OVERVIEW & MEDIA ════════════════════════ */}
+      {/* ------------------------------------------------------------------------ TAB 1: OVERVIEW & MEDIA ------------------------------------------------------------------------ */}
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: Main Content (8 cols) */}
@@ -667,107 +466,17 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Media & Publishing Controls (4 cols) */}
-          <div className="lg:col-span-4 space-y-6">
-            {/* Card A: Media Assets & Visual Showcase */}
-            <div className="bg-white dark:bg-[#131417] p-5 rounded-[4px] border border-slate-200 dark:border-gray-800 shadow-xs space-y-4">
-              <MediaShowcase
-                title="Front Thumbnail &amp; Media"
-                mediaType={form.mediaType}
-                onMediaTypeChange={(type) => setForm((prev) => ({ ...prev, mediaType: type }))}
-                images={form.images}
-                featuredImage={form.thumbnail || form.image}
-                onImagesChange={(images, featuredImage) =>
-                  setForm((prev) => ({ ...prev, images, thumbnail: featuredImage, image: featuredImage }))
-                }
-                video={form.video}
-                youtubeUrl={form.youtubeUrl}
-                videoThumbnail={form.videoThumbnail}
-                onVideoChange={(updates) => setForm((prev) => ({ ...prev, ...updates }))}
-              />
-
-              {/* ── HERO BANNER BACKGROUND IMAGE ── */}
-              <div className="pt-3 border-t border-slate-200 dark:border-gray-800 space-y-2">
-                <label className="block text-xs font-bold text-slate-700 dark:text-gray-300">
-                  Hero Banner Background Image (Wide)
-                </label>
-
-                {form.bannerImage ? (
-                  <div className="relative group rounded overflow-hidden aspect-[21/9] bg-slate-900 border border-slate-200 dark:border-gray-800">
-                    <img
-                      src={form.bannerImage}
-                      alt="Banner Background"
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setForm((prev) => ({ ...prev, bannerImage: "" }))}
-                      className="absolute top-1.5 right-1.5 p-1 bg-red-600 text-white rounded opacity-0 group-hover:opacity-100 transition shadow"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                ) : null}
-
-                <input
-                  ref={bannerInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => e.target.files?.[0] && handleBannerUpload(e.target.files[0])}
-                />
-                <button
-                  type="button"
-                  onClick={() => bannerInputRef.current?.click()}
-                  disabled={uploadingBanner}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-800 dark:text-white text-xs font-bold rounded-[4px] cursor-pointer transition shadow-xs"
-                >
-                  {uploadingBanner ? <Loader2 size={13} className="animate-spin" /> : <UploadCloud size={14} />}
-                  <span>{uploadingBanner ? "Uploading..." : form.bannerImage ? "Replace Hero Banner" : "Upload Hero Banner"}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Card B: Publishing & Organization Settings */}
-            <div className="bg-white dark:bg-[#131417] p-5 rounded-[4px] border border-slate-200 dark:border-gray-800 shadow-xs space-y-4">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider pb-3 border-b border-slate-200 dark:border-gray-800 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-[4px] bg-blue-50 text-[#0167D6] dark:bg-blue-900/30 flex items-center justify-center text-xs font-bold">
-                  B
-                </span>
-                Publishing Settings
-              </h2>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                  Display Order
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={form.order}
-                  onChange={(e) => setForm((prev) => ({ ...prev, order: Number(e.target.value) || 1 }))}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#18191D] border border-slate-300 dark:border-gray-700 rounded-[4px] text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[#0167D6]"
-                />
-              </div>
-
-              {form.slug && (
-                <div className="pt-2 border-t border-slate-100 dark:border-gray-800">
-                  <a
-                    href={getClientLink(`/services/${form.slug}`)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full py-2 px-3 rounded-[4px] bg-blue-50 dark:bg-blue-900/20 text-[#0167D6] dark:text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-blue-100 transition"
-                  >
-                    <Eye size={13} /> View Live Service Page
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
+          <ServiceMediaSidebar
+            form={form}
+            setForm={setForm}
+            bannerInputRef={bannerInputRef}
+            uploadingBanner={uploadingBanner}
+            handleBannerUpload={handleBannerUpload}
+          />
         </div>
       )}
 
-      {/* ════════════════════════ TAB 2: AMENITIES & OFFERINGS ════════════════════════ */}
+      {/* ------------------------------------------------------------------------ TAB 2: AMENITIES & OFFERINGS ------------------------------------------------------------------------ */}
       {activeTab === "amenities" && (
         <AmenitiesManager
           slug={form.slug}
@@ -780,267 +489,8 @@ export function ServiceForm({ initialData, isEdit = true }: ServiceFormProps) {
         />
       )}
 
-      {/* ════════════════════════ TAB 3: PRICING PACKAGES ════════════════════════ */}
-      {activeTab === "pricing" && (
-        <div className="bg-white dark:bg-[#131417] p-6 rounded-[4px] border border-slate-200 dark:border-gray-800 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-gray-800">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Tag className="text-[#0167D6]" size={15} /> Overall Service Pricing Packages ({form.pricingPlans.length})
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5">
-                General pricing tiers displayed on this service&rsquo;s public landing page.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenAddPlan}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#0167D6] hover:bg-blue-600 text-white text-xs font-bold transition cursor-pointer shadow-xs"
-            >
-              <Plus size={14} /> Add Package Tier
-            </button>
-          </div>
-
-          {form.pricingPlans.length === 0 ? (
-            <div className="p-8 text-center border-2 border-dashed border-slate-200 dark:border-gray-800 rounded-[4px]">
-              <Tag className="mx-auto text-slate-300 dark:text-gray-600 mb-2" size={32} />
-              <p className="text-xs font-semibold text-slate-600 dark:text-gray-300">No pricing packages added</p>
-              <p className="text-[11px] text-slate-400 dark:text-gray-500 mt-1 mb-3">
-                Clients will see the direct &ldquo;Request Custom Quote&rdquo; and &ldquo;Hire Us&rdquo; actions.
-              </p>
-              <button
-                type="button"
-                onClick={handleOpenAddPlan}
-                className="px-3 py-1.5 rounded-[4px] bg-[#0167D6] text-white text-xs font-bold hover:bg-blue-600 cursor-pointer shadow-xs"
-              >
-                Add First Package
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {form.pricingPlans.map((plan, idx) => {
-                const featuresCount = plan.featuresText
-                  ? plan.featuresText.split("\n").filter((f) => f.trim().length > 0).length
-                  : 0;
-
-                return (
-                  <div
-                    key={idx}
-                    className={`p-4 rounded-[4px] border flex flex-col justify-between transition shadow-2xs ${
-                      plan.isPopular
-                        ? "border-[#0167D6] bg-blue-50/25 dark:bg-blue-950/20 ring-1 ring-blue-500/30"
-                        : "border-slate-200 dark:border-gray-800 bg-white dark:bg-[#15171B]"
-                    }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-wider">
-                          Tier #{idx + 1}
-                        </span>
-                        {plan.isPopular && (
-                          <span className="px-2 py-0.5 rounded-[3px] bg-amber-500 text-white text-white-always text-[9.5px] font-bold">
-                            POPULAR
-                          </span>
-                        )}
-                      </div>
-
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                        {plan.name || "Untitled Tier"}
-                      </h4>
-
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-base font-extrabold text-[#0167D6] font-mono">
-                          ৳ {Number(plan.price || 0).toLocaleString("en-IN")}
-                        </span>
-                        {plan.discountPrice ? (
-                          <span className="text-xs text-slate-400 line-through font-mono">
-                            ৳ {Number(plan.discountPrice).toLocaleString("en-IN")}
-                          </span>
-                        ) : null}
-                        {plan.period && (
-                          <span className="text-[10.5px] text-slate-500 dark:text-gray-400 truncate">
-                            ({plan.period})
-                          </span>
-                        )}
-                      </div>
-
-                      {plan.description && (
-                        <p className="text-[11px] text-slate-500 dark:text-gray-400 line-clamp-2">
-                          {plan.description}
-                        </p>
-                      )}
-
-                      <div className="text-[11px] text-slate-600 dark:text-gray-400 font-medium pt-1 flex items-center gap-1.5">
-                        <Check size={12} className="text-emerald-500" />
-                        <span>{featuresCount} Features Listed</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-end gap-1.5 pt-3 mt-3 border-t border-slate-100 dark:border-gray-800/80">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditPlan(idx)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-slate-100 dark:bg-white/5 hover:bg-[#0167D6] hover:text-white text-slate-700 dark:text-gray-300 dark:hover:text-white text-xs font-semibold border border-slate-200 dark:border-transparent transition cursor-pointer"
-                      >
-                        <Edit2 size={12} />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePricingPlan(idx)}
-                        className="p-1 rounded-[4px] text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Pricing Plan Modal */}
-      {isPlanModalOpen && (
-        <div
-          onClick={() => setIsPlanModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in-50 duration-150 cursor-pointer"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white dark:bg-[#131417] border border-slate-200 dark:border-gray-800 rounded-lg shadow-2xl flex flex-col max-h-[90vh] cursor-default overflow-hidden"
-          >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-gray-800">
-              <div className="flex items-center gap-2">
-                <Tag className="w-5 h-5 text-[#0167D6]" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  {editingPlanIndex !== null ? "Edit Package Tier" : "Add Package Tier"}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPlanModalOpen(false)}
-                className="p-1.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3.5 overflow-y-auto">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                    Package Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={planDraft.name}
-                    onChange={(e) => setPlanDraft({ ...planDraft, name: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-[#18191D] border border-slate-300 dark:border-gray-700 rounded text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0167D6]"
-                    required
-                    autoFocus
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                    Billing Period / Cycle
-                  </label>
-                  <input
-                    type="text"
-                    value={planDraft.period}
-                    onChange={(e) => setPlanDraft({ ...planDraft, period: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-[#18191D] border border-slate-300 dark:border-gray-700 rounded text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0167D6]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                    Price (BDT) *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={planDraft.price || ""}
-                    onChange={(e) => setPlanDraft({ ...planDraft, price: Number(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-[#18191D] border border-slate-300 dark:border-gray-700 rounded text-xs text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:border-[#0167D6]"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                    Regular / Strike Price (Optional)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={planDraft.discountPrice || ""}
-                    onChange={(e) => setPlanDraft({ ...planDraft, discountPrice: Number(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-[#18191D] border border-slate-300 dark:border-gray-700 rounded text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-[#0167D6]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-gray-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(planDraft.isPopular)}
-                    onChange={(e) => setPlanDraft({ ...planDraft, isPopular: e.target.checked })}
-                    className="rounded text-[#0167D6]"
-                  />
-                  <span>Highlight as &ldquo;POPULAR&rdquo; or Recommended Tier</span>
-                </label>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                  Short Summary Description
-                </label>
-                <input
-                  type="text"
-                  value={planDraft.description || ""}
-                  onChange={(e) => setPlanDraft({ ...planDraft, description: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#18191D] border border-slate-300 dark:border-gray-700 rounded text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0167D6]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                  Included Features (1 per line)
-                </label>
-                <Textarea
-                  rows={3}
-                  value={planDraft.featuresText}
-                  onChange={(e) => setPlanDraft({ ...planDraft, featuresText: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#18191D] border border-slate-300 dark:border-gray-700 rounded text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-[#0167D6]"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200 dark:border-gray-800 bg-slate-50 dark:bg-[#101114]">
-              <button
-                type="button"
-                onClick={() => setIsPlanModalOpen(false)}
-                className="px-4 py-2 rounded bg-white dark:bg-gray-800 border border-slate-300 dark:border-gray-700 text-xs font-semibold text-slate-700 dark:text-gray-300 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSavePlanDraft}
-                className="px-4 py-2 rounded bg-[#0167D6] hover:bg-blue-600 text-white text-xs font-bold cursor-pointer shadow-xs"
-              >
-                Save Package
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ------------------------------------------------------------------------ TAB 3: PRICING PACKAGES ------------------------------------------------------------------------ */}
+      {activeTab === "pricing" && <ServicePricingTab form={form} setForm={setForm} />}
     </div>
   );
 }

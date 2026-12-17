@@ -1,3 +1,4 @@
+﻿import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/dataStore";
@@ -6,6 +7,8 @@ import MediaAsset from "@/models/MediaAsset";
 
 export async function GET() {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const db = await connectDB();
     if (db) {
       const media = await MediaAsset.find().sort({ createdAt: -1 });
@@ -20,6 +23,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const store = getDataStore();
     const newMedia = {
@@ -57,6 +62,8 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "ID required" }, { status: 400 });
