@@ -10,6 +10,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { MENU_ITEMS, type SubMenuItem } from "./sidebar-menu";
+import SidebarCollapsedFlyout from "./SidebarCollapsedFlyout";
 
 interface SidebarProps {
   onClose?: () => void;
@@ -52,6 +53,9 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
     }
     if (href === "/dashboard/bizpharma/staffs") {
       return pathname === "/dashboard/bizpharma/staffs";
+    }
+    if (href === "/dashboard/restobiz/staffs") {
+      return pathname === "/dashboard/restobiz/staffs";
     }
     return pathname === href || pathname.startsWith(href + "/");
   };
@@ -220,41 +224,12 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
                   </button>
 
                   {/* Flyout popover with invisible hover bridge (pl-2.5) */}
-                  <div className="absolute left-full top-0 pl-2.5 -mt-1 z-50 pointer-events-none group-hover:pointer-events-auto opacity-0 invisible -translate-x-2 group-hover:opacity-100 group-hover:visible group-hover:translate-x-0 transition-all duration-150 ease-out">
-                    <div className="w-64 max-h-[calc(100vh-100px)] overflow-y-auto bg-white dark:bg-[#141518] border border-slate-200 dark:border-gray-800 rounded-lg shadow-xl p-1.5 space-y-0.5">
-                      <div className="px-2.5 py-1.5 text-[11px] font-bold text-slate-400 dark:text-gray-400 uppercase tracking-wider border-b border-slate-100 dark:border-gray-800/80 mb-1 flex items-center justify-between">
-                        <span className="truncate">{item.name}</span>
-                        <span className="text-[10px] font-medium bg-blue-50 text-[#0167D6] dark:bg-blue-900/30 px-1.5 py-0.5 rounded">
-                          {item.subItems.length}
-                        </span>
-                      </div>
-                      {item.subItems.map((sub) => {
-                        const SubIcon = sub.icon || Icon;
-                        const isSubActive = isRouteActive(sub.href);
-
-                        return (
-                          <Link
-                            key={sub.href}
-                            href={sub.href}
-                            onClick={onClose}
-                            className={`flex items-center gap-2.5 rounded-[4px] text-[13.4px] font-medium py-1.5 px-2.5 transition duration-150 ${
-                              isSubActive
-                                ? "bg-[#0167D6] text-white text-white-always font-semibold shadow-xs"
-                                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-800/40"
-                            }`}
-                          >
-                            <SubIcon
-                              size={16}
-                              className={`shrink-0 ${
-                                isSubActive ? "text-white text-white-always" : "text-slate-400 dark:text-gray-400"
-                              }`}
-                            />
-                            <span className="truncate">{sub.name}</span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <SidebarCollapsedFlyout
+                    item={item}
+                    isRouteActive={isRouteActive}
+                    hasActiveSubItem={hasActiveSubItem}
+                    onClose={onClose}
+                  />
                 </div>
               );
             }

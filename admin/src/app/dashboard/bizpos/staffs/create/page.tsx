@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { apiJson, queryKeys } from "@/lib/query-client";
@@ -66,6 +66,7 @@ export default function BizPosCreateStaffPage() {
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [selectedModuleCodes, setSelectedModuleCodes] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldsUnlocked, setFieldsUnlocked] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -91,12 +92,6 @@ export default function BizPosCreateStaffPage() {
   const loadRolesAndModules = () => {
     void rolesQuery.refetch();
   };
-
-  useEffect(() => {
-    if (roles.length > 0 && !selectedRoleId) {
-      setSelectedRoleId(String(roles[0].id));
-    }
-  }, [roles, selectedRoleId]);
 
   const toggleModule = (code: string) => {
     setSelectedModuleCodes((prev) =>
@@ -229,7 +224,7 @@ export default function BizPosCreateStaffPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} autoComplete="off" noValidate className="space-y-5">
         {/* Staff Details */}
         <Card className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl shadow-2xs">
           <CardContent className="p-5 space-y-4 text-xs">
@@ -248,10 +243,11 @@ export default function BizPosCreateStaffPage() {
                   Full Name <span className="text-red-500">*</span>
                 </label>
                 <Input
+                  name="bizpos_staff_name"
+                  autoComplete="off"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="e.g. Rahim Uddin"
-                  required
                 />
               </div>
               <div>
@@ -260,10 +256,14 @@ export default function BizPosCreateStaffPage() {
                 </label>
                 <Input
                   type="email"
+                  name="bizpos_staff_email"
+                  autoComplete="off"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={() => setFieldsUnlocked(true)}
+                  onPointerDown={() => setFieldsUnlocked(true)}
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="e.g. rahim@okobiz.com"
-                  required
                 />
               </div>
               <div>
@@ -271,10 +271,11 @@ export default function BizPosCreateStaffPage() {
                   Phone Number <span className="text-red-500">*</span>
                 </label>
                 <Input
+                  name="bizpos_staff_phone"
+                  autoComplete="off"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="e.g. 01700000000"
-                  required
                 />
               </div>
               <div>
@@ -285,11 +286,15 @@ export default function BizPosCreateStaffPage() {
                   <div className="relative flex-1">
                     <Input
                       type={showPassword ? "text" : "password"}
+                      name="bizpos_staff_password"
+                      autoComplete="new-password"
+                      readOnly={!fieldsUnlocked}
+                      onFocus={() => setFieldsUnlocked(true)}
+                      onPointerDown={() => setFieldsUnlocked(true)}
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                       placeholder="Strong password"
                       className="pr-9 font-mono"
-                      required
                     />
                     <button
                       type="button"
@@ -303,6 +308,7 @@ export default function BizPosCreateStaffPage() {
                     type="button"
                     variant="outline"
                     onClick={() => {
+                      setFieldsUnlocked(true);
                       setForm({ ...form, password: generateStrongPassword() });
                       setShowPassword(true);
                     }}

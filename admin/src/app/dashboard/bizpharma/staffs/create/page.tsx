@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { apiJson, queryKeys } from "@/lib/query-client";
@@ -58,6 +58,7 @@ export default function BizPharmaCreateStaffPage() {
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldsUnlocked, setFieldsUnlocked] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -84,12 +85,6 @@ export default function BizPharmaCreateStaffPage() {
   const loadMeta = () => {
     void permissionsQuery.refetch();
   };
-
-  useEffect(() => {
-    if (roles.length > 0 && !selectedRoleId) {
-      setSelectedRoleId(roles[0].id);
-    }
-  }, [roles, selectedRoleId]);
 
   const groupedPermissions = useMemo(() => {
     const groups = new Map<string, AvailablePermissionItem[]>();
@@ -136,7 +131,7 @@ export default function BizPharmaCreateStaffPage() {
       password: "",
     });
     setSelectedPermissions([]);
-    if (roles.length > 0) setSelectedRoleId(roles[0].id);
+    setSelectedRoleId("");
   };
 
   const createStaffMutation = useMutation({
@@ -262,7 +257,7 @@ export default function BizPharmaCreateStaffPage() {
 
       <Card className="border-slate-200 shadow-sm bg-white w-full">
         <CardContent className="p-6 sm:p-8">
-          <form onSubmit={handleSubmit} className="space-y-7">
+          <form onSubmit={handleSubmit} autoComplete="off" noValidate className="space-y-7">
             {/* Staff Details Section */}
             <div>
               <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
@@ -275,7 +270,8 @@ export default function BizPharmaCreateStaffPage() {
                     Full Name <span className="text-red-500">*</span>
                   </label>
                   <Input
-                    required
+                    name="bizpharma_staff_name"
+                    autoComplete="off"
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     placeholder="e.g. Jane Doe"
@@ -287,8 +283,12 @@ export default function BizPharmaCreateStaffPage() {
                     Email Address <span className="text-red-500">*</span>
                   </label>
                   <Input
-                    required
                     type="email"
+                    name="bizpharma_staff_email"
+                    autoComplete="off"
+                    readOnly={!fieldsUnlocked}
+                    onFocus={() => setFieldsUnlocked(true)}
+                    onPointerDown={() => setFieldsUnlocked(true)}
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                     placeholder="jane@okobiz.com"
@@ -300,7 +300,8 @@ export default function BizPharmaCreateStaffPage() {
                     Phone Number <span className="text-red-500">*</span>
                   </label>
                   <Input
-                    required
+                    name="bizpharma_staff_phone"
+                    autoComplete="off"
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                     placeholder="+8801700000000"
@@ -312,6 +313,8 @@ export default function BizPharmaCreateStaffPage() {
                     Username <span className="text-slate-400 font-normal">(Optional, min 3 chars)</span>
                   </label>
                   <Input
+                    name="bizpharma_staff_username"
+                    autoComplete="off"
                     value={form.username}
                     onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
                     placeholder="e.g. jane_admin"
@@ -323,6 +326,8 @@ export default function BizPharmaCreateStaffPage() {
                     Designation / Role Label <span className="text-slate-400 font-normal">(Optional)</span>
                   </label>
                   <Input
+                    name="bizpharma_staff_role_label"
+                    autoComplete="off"
                     value={form.roleTitle}
                     onChange={(e) => setForm((f) => ({ ...f, roleTitle: e.target.value }))}
                     placeholder="e.g. Support Lead, Pharmacy Auditor, CTO"
@@ -336,8 +341,12 @@ export default function BizPharmaCreateStaffPage() {
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
                       <Input
-                        required
                         type={showPassword ? "text" : "password"}
+                        name="bizpharma_staff_password"
+                        autoComplete="new-password"
+                        readOnly={!fieldsUnlocked}
+                        onFocus={() => setFieldsUnlocked(true)}
+                        onPointerDown={() => setFieldsUnlocked(true)}
                         value={form.password}
                         onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                         placeholder="Min 6 characters"
@@ -356,6 +365,7 @@ export default function BizPharmaCreateStaffPage() {
                       type="button"
                       variant="outline"
                       onClick={() => {
+                        setFieldsUnlocked(true);
                         setForm((f) => ({ ...f, password: generateStrongPassword() }));
                         setShowPassword(true);
                       }}

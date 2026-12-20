@@ -29,9 +29,10 @@ import {
   ShieldCheck,
   LifeBuoy,
   MessagesSquare,
-  Globe,
+  Boxes,
   UserPlus,
   Stethoscope,
+  UtensilsCrossed,
 } from "lucide-react";
 
 export interface SubMenuItem {
@@ -48,7 +49,7 @@ export interface MenuItem {
   subItems?: SubMenuItem[];
 }
 
-// Menu Hierarchy: 1. Overview -> 2. Client CMS -> 3. CRM -> 4. Quotation & Bill -> 5. BizPos -> 6. BizPharma
+// Menu Hierarchy: 1. Overview -> 2. Client CMS -> 3. CRM -> 4. Quotation & Bill -> 5. BizPos -> 6. BizPharma -> 7. Restobiz
 export const MENU_ITEMS: MenuItem[] = [
   {
     name: "Overview",
@@ -103,7 +104,7 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     name: "BizPos",
     href: "/dashboard/bizpos/verifications",
-    icon: Globe,
+    icon: Boxes,
     subItems: [
       { name: "Pending Approvals & KYC", href: "/dashboard/bizpos/verifications", icon: ShieldCheck },
       { name: "Support Tickets", href: "/dashboard/bizpos/support-tickets", icon: LifeBuoy },
@@ -134,6 +135,25 @@ export const MENU_ITEMS: MenuItem[] = [
         subItems: [
           { name: "Create Staff", href: "/dashboard/bizpharma/staffs/create", icon: UserPlus },
           { name: "Staff List", href: "/dashboard/bizpharma/staffs", icon: Users },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Restobiz",
+    href: "/dashboard/restobiz/verifications",
+    icon: UtensilsCrossed,
+    subItems: [
+      { name: "Pending Approvals & KYC", href: "/dashboard/restobiz/verifications", icon: ShieldCheck },
+      { name: "Support Tickets", href: "/dashboard/restobiz/support-tickets", icon: LifeBuoy },
+      { name: "Live Chat Enquiries", href: "/dashboard/restobiz/live-chat", icon: MessagesSquare },
+      {
+        name: "Staff Management",
+        href: "/dashboard/restobiz/staffs",
+        icon: Users,
+        subItems: [
+          { name: "Create Staff", href: "/dashboard/restobiz/staffs/create", icon: UserPlus },
+          { name: "Staff List", href: "/dashboard/restobiz/staffs", icon: Users },
         ],
       },
     ],

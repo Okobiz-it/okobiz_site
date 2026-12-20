@@ -158,6 +158,7 @@ export default function BizPosModuleAssignmentPanel({
               onChange={(e) => onSelectedRoleIdChange(e.target.value)}
               className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
             >
+              <option value="">-- Select a Platform Role --</option>
               {roles.map((r) => (
                 <option key={r.id} value={String(r.id)}>
                   {r.name}

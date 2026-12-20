@@ -36,6 +36,21 @@ export const queryKeys = {
     staffs: () => ["bizpos", "staffs"] as const,
     roles: () => ["bizpos", "roles"] as const,
   },
+  restobiz: {
+    all: ["restobiz"] as const,
+    verifications: (params: Record<string, unknown>) =>
+      ["restobiz", "verifications", params] as const,
+    ticketsStats: () => ["restobiz", "tickets", "stats"] as const,
+    tickets: (params: Record<string, unknown>) => ["restobiz", "tickets", params] as const,
+    ticketRestaurants: () => ["restobiz", "tickets", "restaurants"] as const,
+    ticketDetail: (id: string) => ["restobiz", "ticket", id] as const,
+    chatStats: () => ["restobiz", "live-chat", "stats"] as const,
+    chatSessions: (params: Record<string, unknown>) =>
+      ["restobiz", "live-chat", "sessions", params] as const,
+    chatThread: (id: string) => ["restobiz", "live-chat", "thread", id] as const,
+    staffs: () => ["restobiz", "staffs"] as const,
+    roles: () => ["restobiz", "roles"] as const,
+  },
   stats: () => ["admin", "stats"] as const,
   cms: {
     blogs: () => ["cms", "blogs"] as const,

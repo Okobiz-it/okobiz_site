@@ -182,6 +182,7 @@ export default function PermissionAssignmentPanel({
                 onChange={(e) => onSelectedRoleIdChange(e.target.value)}
                 className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0167D6]/20 focus:border-[#0167D6]"
               >
+                <option value="">-- Select a Platform Role --</option>
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name} {r.description ? `— ${r.description}` : ""}

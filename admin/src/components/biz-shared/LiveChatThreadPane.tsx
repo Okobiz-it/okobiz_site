@@ -59,7 +59,7 @@ export default function LiveChatThreadPane({
         </div>
       ) : (
         <>
-          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3">
               <CrmAvatar name={activeSession.visitor_name || "Visitor"} size="md" tone="blue" />
               <div>
@@ -109,7 +109,7 @@ export default function LiveChatThreadPane({
             </select>
           </div>
 
-          <div className="flex-1 min-h-0 p-5 space-y-3 overflow-y-auto bg-slate-50/40 dark:bg-slate-950/30">
+          <div className="flex-1 min-h-0 p-5 space-y-3 overflow-y-auto overflow-x-hidden scroll-smooth bg-slate-50/40 dark:bg-slate-950/30">
             {loadingThread ? (
               <div className="text-center text-xs text-slate-500 py-8">Loading conversation...</div>
             ) : messages.length === 0 ? (
@@ -136,7 +136,7 @@ export default function LiveChatThreadPane({
                       {m.sender_name || (isAgent ? "Super Admin" : activeSession.visitor_name || "Visitor")}
                     </div>
                     <div
-                      className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs whitespace-pre-wrap ${
+                      className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words ${
                         isAgent
                           ? "bg-[#0167D6] !text-white rounded-br-xs shadow-xs"
                           : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-xs"
@@ -159,7 +159,7 @@ export default function LiveChatThreadPane({
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+          <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2 shrink-0">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {quickReplies.map((qr) => (
                 <button
