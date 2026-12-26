@@ -50,7 +50,7 @@ export const SignatoryBlock: React.FC<{ data: QuotationPrintData }> = ({ data })
       </div>
 
       <div className="mt-2 text-center text-[11px] print:text-[11px] text-zinc-500 italic select-none">
-        *System generated quotation. No need to signature
+        *System generated quotation. No need to sign
       </div>
     </div>
   );

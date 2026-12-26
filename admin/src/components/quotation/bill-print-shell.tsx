@@ -228,7 +228,7 @@ export const BillPageShell: React.FC<BillPageShellProps> = ({
           {/* Scope Continues Note (if not last page) */}
           {!page.isLastPage && (
             <div className="table-continues-note text-[10px] text-zinc-500 font-semibold italic text-right mt-1 pb-1 shrink-0">
-              Expense items continue on next page â†’
+              Expense items continue on next page
             </div>
           )}
         </div>
@@ -243,16 +243,21 @@ export const BillPageShell: React.FC<BillPageShellProps> = ({
             )}
 
             {/* BOTTOM LEFT CLOSING BLOCK (Exact dark bold typography) */}
-            <div className="mt-auto pt-6 pb-2 text-left select-none shrink-0">
-              <p className="text-[14px] font-extrabold text-zinc-950 dark:text-black mb-3" style={{ color: "#09090b" }}>
-                Thank you
-              </p>
-              <p className="text-[14px] font-extrabold text-zinc-950 dark:text-black leading-snug" style={{ color: "#09090b" }}>
-                Admin &amp; Accounts
-              </p>
-              <p className="text-[13.5px] font-bold text-zinc-900 dark:text-black leading-snug" style={{ color: "#09090b" }}>
-                Okobiz
-              </p>
+            <div className="mt-auto pt-6 pb-0.5 select-none shrink-0">
+              <div className="text-left">
+                <p className="text-[14px] font-extrabold text-zinc-950 dark:text-black mb-3" style={{ color: "#09090b" }}>
+                  Thank you
+                </p>
+                <p className="text-[14px] font-extrabold text-zinc-950 dark:text-black leading-snug" style={{ color: "#09090b" }}>
+                  Admin &amp; Accounts
+                </p>
+                <p className="text-[13.5px] font-bold text-zinc-900 dark:text-black leading-snug" style={{ color: "#09090b" }}>
+                  Okobiz
+                </p>
+              </div>
+              <div className="mt-2 text-center text-[11px] print:text-[11px] text-zinc-500 italic select-none">
+                *System generated bill. No need to sign
+              </div>
             </div>
           </>
         )}
