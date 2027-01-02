@@ -6,6 +6,8 @@ import { connectDB } from "@/lib/server/mongodb";
 import BlogItem from "@/models/BlogItem";
 import { createSlug } from "@/lib/utils/slug";
 
+const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -18,24 +20,21 @@ export async function GET(req: Request) {
       if (target) {
         const found = await BlogItem.findOne({
           $or: [{ _id: target }, { slug: target.toLowerCase() }]
-        });
+        }).lean();
         if (found) {
-          const obj = found.toObject ? found.toObject() : found;
-          return NextResponse.json({
-            success: true,
-            data: { ...obj, slug: obj.slug || createSlug(obj.title) }
-          });
+          const obj: any = found;
+          return NextResponse.json(
+            { success: true, data: { ...obj, slug: obj.slug || createSlug(obj.title) } },
+            { headers: PUBLIC_CACHE }
+          );
         }
       } else {
-        const blogs = await BlogItem.find().sort({ createdAt: -1 });
-        const mapped = blogs.map((b: any) => {
-          const obj = b.toObject ? b.toObject() : b;
-          return {
-            ...obj,
-            slug: obj.slug || createSlug(obj.title)
-          };
-        });
-        return NextResponse.json({ success: true, data: mapped });
+        const blogs = await BlogItem.find().sort({ createdAt: -1 }).lean();
+        const mapped = blogs.map((b: any) => ({
+          ...b,
+          slug: b.slug || createSlug(b.title)
+        }));
+        return NextResponse.json({ success: true, data: mapped }, { headers: PUBLIC_CACHE });
       }
     }
   } catch (err: any) {
@@ -48,10 +47,10 @@ export async function GET(req: Request) {
       (b: any) => b._id === target || (b.slug && b.slug.toLowerCase() === target.toLowerCase())
     );
     if (found) {
-      return NextResponse.json({
-        success: true,
-        data: { ...found, slug: found.slug || createSlug(found.title) }
-      });
+      return NextResponse.json(
+        { success: true, data: { ...found, slug: found.slug || createSlug(found.title) } },
+        { headers: PUBLIC_CACHE }
+      );
     }
     return NextResponse.json({ success: false, message: "Blog not found" }, { status: 404 });
   }
@@ -60,7 +59,7 @@ export async function GET(req: Request) {
     ...b,
     slug: b.slug || createSlug(b.title)
   }));
-  return NextResponse.json({ success: true, data: blogs });
+  return NextResponse.json({ success: true, data: blogs }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {

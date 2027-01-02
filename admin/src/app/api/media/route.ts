@@ -11,7 +11,7 @@ export async function GET() {
   if (auth.errorResponse) return auth.errorResponse;
     const db = await connectDB();
     if (db) {
-      const media = await MediaAsset.find().sort({ createdAt: -1 });
+      const media = await MediaAsset.find().sort({ createdAt: -1 }).lean();
       return NextResponse.json({ success: true, data: media });
     }
   } catch (err: any) {

@@ -103,4 +103,7 @@ const ProductItemSchema = new Schema<IProductItem>(
   { timestamps: true }
 );
 
+ProductItemSchema.index({ slug: 1 });
+ProductItemSchema.index({ status: 1, order: 1, createdAt: -1 });
+
 export default mongoose.models.ProductItem || mongoose.model<IProductItem>("ProductItem", ProductItemSchema);

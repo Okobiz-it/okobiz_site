@@ -1,14 +1,8 @@
-import html2canvas from "html2canvas";
-import { jsPDF } from "jspdf";
-
 /**
  * High-Fidelity Page-by-Page PDF Exporter for Okobiz Quotations
- * 
- * Guarantees:
- * 1. Zero slicing through text lines across page boundaries.
- * 2. Exactly 1:1 A4 page mapping (210mm x 297mm) with zero margin drift.
- * 3. Pristine, edge-to-edge header & footer banners without borders or strange gaps.
- * 4. High-resolution (2x scale) crisp output without squeezing.
+ *
+ * Lazily imports html2canvas and jsPDF so heavy PDF libraries are only
+ * downloaded when a user actually clicks "Download PDF".
  */
 export async function exportQuotationToPdf(
   container: HTMLElement,
@@ -18,6 +12,11 @@ export async function exportQuotationToPdf(
   if (!pages || pages.length === 0) {
     throw new Error("No quotation pages found to export.");
   }
+
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas"),
+    import("jspdf"),
+  ]);
 
   const pdf = new jsPDF({
     unit: "mm",

@@ -7,6 +7,8 @@ import ProductItem from "@/models/ProductItem";
 import { deleteFromCloudinary } from "@/lib/server/cloudinary";
 import { createSlug } from "@/lib/utils/slug";
 
+const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -17,21 +19,21 @@ export async function GET(req: Request) {
       if (id) {
         const product = await ProductItem.findOne({
           $or: [{ _id: id }, { slug: id.toLowerCase() }]
-        });
+        }).lean();
         if (product) {
-          const obj = product.toObject ? product.toObject() : product;
+          const obj: any = product;
           if (!obj.slug) obj.slug = obj._id;
-          return NextResponse.json({ success: true, data: obj });
+          return NextResponse.json({ success: true, data: obj }, { headers: PUBLIC_CACHE });
         }
       } else {
-        let products = await ProductItem.find().sort({ order: 1, createdAt: -1 });
+        let products: any[] = await ProductItem.find().sort({ order: 1, createdAt: -1 }).lean();
         if (!products || products.length === 0) {
           // Auto-seed default products into MongoDB
           const store = getDataStore();
           if (store.products && store.products.length > 0) {
             try {
               await ProductItem.insertMany(store.products);
-              products = await ProductItem.find().sort({ order: 1, createdAt: -1 });
+              products = await ProductItem.find().sort({ order: 1, createdAt: -1 }).lean();
             } catch (seedErr: any) {
               console.warn("MongoDB auto-seed products notice:", seedErr.message);
             }
@@ -46,12 +48,11 @@ export async function GET(req: Request) {
               } catch (_) {}
             }
           }
-          const mapped = products.map((p: any) => {
-            const obj = p.toObject ? p.toObject() : p;
-            if (!obj.slug) obj.slug = obj._id;
-            return obj;
-          });
-          return NextResponse.json({ success: true, data: mapped });
+          const mapped = products.map((p: any) => ({
+            ...p,
+            slug: p.slug || p._id
+          }));
+          return NextResponse.json({ success: true, data: mapped }, { headers: PUBLIC_CACHE });
         }
       }
     }
@@ -71,10 +72,10 @@ export async function GET(req: Request) {
     const match = products.find(
       (p) => p._id === id || (p.slug && p.slug.toLowerCase() === id.toLowerCase())
     );
-    return NextResponse.json({ success: !!match, data: match || null });
+    return NextResponse.json({ success: !!match, data: match || null }, { headers: PUBLIC_CACHE });
   }
 
-  return NextResponse.json({ success: true, data: products });
+  return NextResponse.json({ success: true, data: products }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {

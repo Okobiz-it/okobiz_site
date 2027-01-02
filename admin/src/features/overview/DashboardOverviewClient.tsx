@@ -25,8 +25,8 @@ export default function DashboardPage() {
     queryFn: () => apiJson<{ success: boolean; data: any }>("/api/stats"),
   });
   const inquiriesQuery = useQuery({
-    queryKey: queryKeys.cms.inquiries(),
-    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/inquiries"),
+    queryKey: [...queryKeys.cms.inquiries(), "recent", 5],
+    queryFn: () => apiJson<{ success: boolean; data: any[] }>("/api/inquiries?limit=5"),
   });
   const heroQuery = useQuery({
     queryKey: queryKeys.cms.hero(),

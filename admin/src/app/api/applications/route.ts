@@ -1,4 +1,4 @@
-﻿import { requireAdmin } from "@/lib/server/auth";
+import { requireAdmin } from "@/lib/server/auth";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
       if (jobId && jobId !== "all") query.jobId = jobId;
       if (status && status !== "all") query.status = status;
 
-      const apps = await JobApplication.find(query).sort({ createdAt: -1 });
+      const apps = await JobApplication.find(query).sort({ createdAt: -1 }).lean();
       return NextResponse.json({ success: true, data: apps || [] });
     }
   } catch (err: any) {

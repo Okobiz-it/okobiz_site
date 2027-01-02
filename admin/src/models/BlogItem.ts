@@ -26,4 +26,7 @@ const BlogItemSchema = new Schema<IBlogItem>({
   isPublished: { type: Boolean, default: true }
 });
 
+BlogItemSchema.index({ slug: 1 });
+BlogItemSchema.index({ isPublished: 1, createdAt: -1 });
+
 export default mongoose.models.BlogItem || mongoose.model<IBlogItem>("BlogItem", BlogItemSchema);

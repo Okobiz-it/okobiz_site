@@ -105,24 +105,26 @@ export async function GET(req: Request) {
 
   await ensureCanonicalServicesInDbAndStore();
 
+  const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+
   try {
     const db = await connectDB();
     if (db) {
       // If querying single service
       if (slug) {
-        const found = await ServiceItem.findOne({ slug });
-        if (found) return NextResponse.json({ success: true, data: found });
+        const found = await ServiceItem.findOne({ slug }).lean();
+        if (found) return NextResponse.json({ success: true, data: found }, { headers: PUBLIC_CACHE });
       }
       if (id) {
-        const found = await ServiceItem.findById(id);
-        if (found) return NextResponse.json({ success: true, data: found });
+        const found = await ServiceItem.findById(id).lean();
+        if (found) return NextResponse.json({ success: true, data: found }, { headers: PUBLIC_CACHE });
       }
 
       const query = all ? {} : { isActive: { $ne: false } };
-      const services = await ServiceItem.find(query).sort({ order: 1, _id: 1 });
+      const services = await ServiceItem.find(query).sort({ order: 1, _id: 1 }).lean();
 
       if (services.length > 0) {
-        return NextResponse.json({ success: true, data: services });
+        return NextResponse.json({ success: true, data: services }, { headers: PUBLIC_CACHE });
       }
     }
   } catch (err: any) {
@@ -134,15 +136,15 @@ export async function GET(req: Request) {
 
   if (slug) {
     const item = list.find(s => s.slug === slug);
-    return NextResponse.json({ success: Boolean(item), data: item || null });
+    return NextResponse.json({ success: Boolean(item), data: item || null }, { headers: PUBLIC_CACHE });
   }
   if (id) {
     const item = list.find(s => s._id === id);
-    return NextResponse.json({ success: Boolean(item), data: item || null });
+    return NextResponse.json({ success: Boolean(item), data: item || null }, { headers: PUBLIC_CACHE });
   }
 
   const filtered = all ? list : list.filter(s => s.isActive !== false);
-  return NextResponse.json({ success: true, data: filtered });
+  return NextResponse.json({ success: true, data: filtered }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {

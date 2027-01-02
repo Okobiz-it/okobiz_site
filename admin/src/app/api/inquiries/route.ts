@@ -1,4 +1,4 @@
-﻿import { requireAdmin } from "@/lib/server/auth";
+import { requireAdmin } from "@/lib/server/auth";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
@@ -6,20 +6,30 @@ import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import Inquiry from "@/models/Inquiry";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const { searchParams } = new URL(req.url);
+    const limitParam = Number(searchParams.get("limit") || 0);
+    const safeLimit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 500) : 0;
+
     const db = await connectDB();
     if (db) {
-      const inqs = await Inquiry.find().sort({ createdAt: -1 });
+      const query = Inquiry.find().sort({ createdAt: -1 });
+      if (safeLimit > 0) query.limit(safeLimit);
+      const inqs = await query.lean();
       return NextResponse.json({ success: true, data: inqs });
     }
   } catch (err: any) {
     console.warn("MongoDB GET inquiries error:", err.message);
   }
   const store = getDataStore();
-  return NextResponse.json({ success: true, data: store.inquiries || [] });
+  const list = store.inquiries || [];
+  const { searchParams } = new URL(req.url);
+  const limitParam = Number(searchParams.get("limit") || 0);
+  const safeLimit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 500) : 0;
+  return NextResponse.json({ success: true, data: safeLimit > 0 ? list.slice(0, safeLimit) : list });
 }
 
 export async function POST(req: Request) {

@@ -5,18 +5,20 @@ import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import GalleryItem from "@/models/GalleryItem";
 
+const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+
 export async function GET() {
   try {
     const db = await connectDB();
     if (db) {
-      const items = await GalleryItem.find().sort({ order: 1, createdAt: -1 });
-      return NextResponse.json({ success: true, data: items });
+      const items = await GalleryItem.find().sort({ order: 1, createdAt: -1 }).lean();
+      return NextResponse.json({ success: true, data: items }, { headers: PUBLIC_CACHE });
     }
   } catch (err: any) {
     console.warn("MongoDB GET gallery error:", err.message);
   }
   const store = getDataStore();
-  return NextResponse.json({ success: true, data: store.gallery || [] });
+  return NextResponse.json({ success: true, data: store.gallery || [] }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {

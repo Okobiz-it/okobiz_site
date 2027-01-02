@@ -22,4 +22,7 @@ const InquirySchema = new Schema<IInquiry>({
   createdAt: { type: Date, default: Date.now }
 });
 
+InquirySchema.index({ status: 1, createdAt: -1 });
+InquirySchema.index({ createdAt: -1 });
+
 export default mongoose.models.Inquiry || mongoose.model<IInquiry>("Inquiry", InquirySchema);

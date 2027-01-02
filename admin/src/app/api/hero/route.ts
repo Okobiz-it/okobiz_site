@@ -5,18 +5,20 @@ import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import HeroSlide from "@/models/HeroSlide";
 
+const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+
 export async function GET() {
   try {
     const db = await connectDB();
     if (db) {
-      const slides = await HeroSlide.find().sort({ order: 1 });
-      return NextResponse.json({ success: true, data: slides });
+      const slides = await HeroSlide.find().sort({ order: 1 }).lean();
+      return NextResponse.json({ success: true, data: slides }, { headers: PUBLIC_CACHE });
     }
   } catch (err: any) {
     console.warn("MongoDB GET hero error:", err.message);
   }
   const store = getDataStore();
-  return NextResponse.json({ success: true, data: store.heroSlides || [] });
+  return NextResponse.json({ success: true, data: store.heroSlides || [] }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {

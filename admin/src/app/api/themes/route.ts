@@ -7,6 +7,8 @@ import ThemeItem from "@/models/ThemeItem";
 import { deleteFromCloudinary } from "@/lib/server/cloudinary";
 import { createSlug } from "@/lib/utils/slug";
 
+const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -19,11 +21,11 @@ export async function GET(req: Request) {
       if (target) {
         const found = await ThemeItem.findOne({
           $or: [{ _id: target }, { slug: target.toLowerCase() }]
-        });
-        if (found) return NextResponse.json({ success: true, data: found });
+        }).lean();
+        if (found) return NextResponse.json({ success: true, data: found }, { headers: PUBLIC_CACHE });
       } else {
-        const themes = await ThemeItem.find().sort({ createdAt: -1 });
-        return NextResponse.json({ success: true, data: themes });
+        const themes = await ThemeItem.find().sort({ createdAt: -1 }).lean();
+        return NextResponse.json({ success: true, data: themes }, { headers: PUBLIC_CACHE });
       }
     }
   } catch (err: any) {
@@ -35,11 +37,11 @@ export async function GET(req: Request) {
     const found = (store.themes || []).find(
       t => t._id === target || (t.slug && t.slug.toLowerCase() === target.toLowerCase())
     );
-    if (found) return NextResponse.json({ success: true, data: found });
+    if (found) return NextResponse.json({ success: true, data: found }, { headers: PUBLIC_CACHE });
     return NextResponse.json({ success: false, message: "Theme not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ success: true, data: store.themes || [] });
+  return NextResponse.json({ success: true, data: store.themes || [] }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {

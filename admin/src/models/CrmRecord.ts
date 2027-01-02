@@ -96,6 +96,22 @@ const CrmProjectSchema = new Schema(
   { _id: false, strict: false }
 );
 
+CrmCustomerSchema.index({ funnel_stage: 1, created_at: -1 });
+CrmCustomerSchema.index({ assigned_salesman_id: 1 });
+CrmCustomerSchema.index({ payment_tier_ryg: 1 });
+CrmCustomerSchema.index({ created_at: -1 });
+
+CrmMeetingSchema.index({ customer_id: 1, scheduled_date: -1 });
+
+CrmOpportunitySchema.index({ customer_id: 1 });
+CrmOpportunitySchema.index({ salesperson_id: 1 });
+CrmOpportunitySchema.index({ stage: 1, created_at: -1 });
+CrmOpportunitySchema.index({ created_at: -1 });
+
+CrmProjectSchema.index({ customer_id: 1 });
+CrmProjectSchema.index({ opportunity_id: 1 });
+CrmProjectSchema.index({ created_at: -1 });
+
 export const CrmCustomerModel =
   (mongoose.models.CrmCustomer as mongoose.Model<Document>) ||
   mongoose.model<Document>("CrmCustomer", CrmCustomerSchema);

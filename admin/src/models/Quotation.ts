@@ -105,5 +105,10 @@ const QuotationSchema = new Schema<IQuotation>(
   }
 );
 
+QuotationSchema.index({ doc_type: 1, created_at: -1 });
+QuotationSchema.index({ parent_id: 1 });
+QuotationSchema.index({ root_ref_no: 1 });
+QuotationSchema.index({ status: 1, quote_date: -1 });
+
 export default mongoose.models.Quotation || mongoose.model<IQuotation>("Quotation", QuotationSchema);
 

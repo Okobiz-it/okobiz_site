@@ -5,18 +5,20 @@ import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import FaqItem from "@/models/FaqItem";
 
+const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" };
+
 export async function GET() {
   try {
     const db = await connectDB();
     if (db) {
-      const faqs = await FaqItem.find().sort({ order: 1 });
-      return NextResponse.json({ success: true, data: faqs });
+      const faqs = await FaqItem.find().sort({ order: 1 }).lean();
+      return NextResponse.json({ success: true, data: faqs }, { headers: PUBLIC_CACHE });
     }
   } catch (err: any) {
     console.warn("MongoDB GET faqs error:", err.message);
   }
   const store = getDataStore();
-  return NextResponse.json({ success: true, data: store.faqs || [] });
+  return NextResponse.json({ success: true, data: store.faqs || [] }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {

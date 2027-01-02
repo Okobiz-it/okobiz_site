@@ -36,6 +36,10 @@ export async function connectDB(): Promise<typeof mongoose | null> {
       bufferCommands: false,
       dbName: "okobiz_site",
       serverSelectionTimeoutMS: 15000,
+      connectTimeoutMS: 10000,
+      socketTimeoutMS: 45000,
+      maxPoolSize: 10,
+      minPoolSize: 1,
     };
 
     cached.promise = mongoose

@@ -48,4 +48,7 @@ const ThemeItemSchema = new Schema<IThemeItem>({
   createdAt: { type: Date, default: Date.now }
 });
 
+ThemeItemSchema.index({ slug: 1 });
+ThemeItemSchema.index({ category: 1, createdAt: -1 });
+
 export default mongoose.models.ThemeItem || mongoose.model<IThemeItem>("ThemeItem", ThemeItemSchema);
