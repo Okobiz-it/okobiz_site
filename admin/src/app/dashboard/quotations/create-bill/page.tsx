@@ -1,7 +1,9 @@
-"use client";
+import type { Metadata } from "next";
+import { BillForm } from "@/features/quotations/components/bill-form";
 
-import React from "react";
-import { BillForm } from "@/components/quotation/bill-form";
+export const metadata: Metadata = {
+  title: "Create Bill | Okobiz Admin",
+};
 
 export default function CreateBillPage() {
   return (
@@ -10,4 +12,3 @@ export default function CreateBillPage() {
     </div>
   );
 }
-

@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/server/mongodb";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import SiteSetting from "@/models/SiteSetting";
-import { DEFAULT_UNIFIED_TERMS_AND_CONDITIONS } from "@/components/quotation/quotation-defaults";
+import { DEFAULT_UNIFIED_TERMS_AND_CONDITIONS } from "@/features/quotations/components/quotation-defaults";
 
 export async function GET() {
   try {

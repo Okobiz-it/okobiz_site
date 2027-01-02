@@ -7,10 +7,10 @@ import {
   type AtomicBlock,
   QUOTATION_CSS,
   formatPrice,
-} from "@/components/quotation/quotation-print-types";
-import { QuotationPageShell } from "@/components/quotation/quotation-print-blocks";
-import { compileNarrativeText } from "@/components/quotation/quotation-print-text";
-import { tokenizeHtmlBlocks, assembleBlocks } from "@/components/quotation/quotation-print-builder";
+} from "@/features/quotations/components/quotation-print-types";
+import { QuotationPageShell } from "@/features/quotations/components/quotation-print-blocks";
+import { compileNarrativeText } from "@/features/quotations/components/quotation-print-text";
+import { tokenizeHtmlBlocks, assembleBlocks } from "@/features/quotations/components/quotation-print-builder";
 import { format } from "@/lib/utils/date";
 import { numberToWords } from "@/lib/quotation/number-to-words";
 import {

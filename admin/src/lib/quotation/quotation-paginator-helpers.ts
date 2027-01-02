@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { AtomicBlock, QUOTATION_CSS } from "@/components/quotation/quotation-print-types";
-import { assembleBlocks } from "@/components/quotation/quotation-print-builder";
+import { AtomicBlock, QUOTATION_CSS } from "@/features/quotations/components/quotation-print-types";
+import { assembleBlocks } from "@/features/quotations/components/quotation-print-builder";
 
 export function nextFrame(): Promise<void> {
   return new Promise((resolve) => {
