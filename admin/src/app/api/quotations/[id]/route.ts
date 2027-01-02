@@ -1,4 +1,4 @@
-﻿import { requireAdmin } from "@/lib/server/auth";
+import { requireAdmin } from "@/lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import Quotation from "@/models/Quotation";
