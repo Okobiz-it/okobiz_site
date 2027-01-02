@@ -13,12 +13,12 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
-import UniversalLoader from "@/components/UniversalLoader";
-import DataLoadError from "@/components/DataLoadError";
-import ProductPricingSection from "@/components/ProductPricingSection";
-import ProductReviewsSection from "@/components/ProductReviewsSection";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
+import UniversalLoader from "@/components/feedback/UniversalLoader";
+import DataLoadError from "@/components/feedback/DataLoadError";
+import ProductPricingSection from "@/components/shared/ProductPricingSection";
+import ProductReviewsSection from "@/components/shared/ProductReviewsSection";
 import ProductSpecificationsSections from "./ProductSpecificationsSections";
 import { ProductItem } from "@/data/mockData";
 import { getProductById, getProductWhatsAppUrl } from "@/lib/api";

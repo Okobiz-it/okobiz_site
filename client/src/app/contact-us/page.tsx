@@ -1,4 +1,4 @@
-﻿import ContactUsClient from "./ContactUsClient";
+﻿import ContactUsClient from "../../features/contact/ContactUsClient";
 
 export default function Page() {
   return <ContactUsClient />;

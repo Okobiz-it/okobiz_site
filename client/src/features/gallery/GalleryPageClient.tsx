@@ -9,10 +9,10 @@ import {
   Calendar,
   Camera
 } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
-import SectionLoader from "@/components/SectionLoader";
-import DataLoadError from "@/components/DataLoadError";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
+import SectionLoader from "@/components/feedback/SectionLoader";
+import DataLoadError from "@/components/feedback/DataLoadError";
 import { GalleryItem } from "@/data/mockData";
 import { getGallery } from "@/lib/api";
 

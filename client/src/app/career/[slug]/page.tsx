@@ -1,4 +1,4 @@
-import CareerDetailClient from "./CareerDetailClient";
+import CareerDetailClient from "../../../features/career/CareerDetailClient";
 
 export default function Page() {
   return <CareerDetailClient />;

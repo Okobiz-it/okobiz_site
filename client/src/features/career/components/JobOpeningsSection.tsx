@@ -15,7 +15,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { JobItem } from "@/lib/api";
-import DataLoadError from "@/components/DataLoadError";
+import DataLoadError from "@/components/feedback/DataLoadError";
 
 interface JobOpeningsSectionProps {
   jobs: JobItem[];

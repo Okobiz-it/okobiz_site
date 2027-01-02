@@ -14,10 +14,10 @@ import {
   Linkedin,
   MessageCircle,
 } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
-import UniversalLoader from "@/components/UniversalLoader";
-import DataLoadError from "@/components/DataLoadError";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
+import UniversalLoader from "@/components/feedback/UniversalLoader";
+import DataLoadError from "@/components/feedback/DataLoadError";
 import { getBlogs } from "@/lib/api";
 import { BlogItem } from "@/data/mockData";
 import { renderRichText } from "@/lib/richText";

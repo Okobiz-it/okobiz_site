@@ -2,8 +2,8 @@ import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Layers, AlertCircle, Sparkles } from "lucide-react";
-import CategoryLandingView from "@/components/services/CategoryLandingView";
-import PageBanner from "@/components/PageBanner";
+import CategoryLandingView from "@/features/services/CategoryLandingView";
+import PageBanner from "@/components/layout/PageBanner";
 import { getServiceBySlug, ServiceClientItem, AmenityClientItem } from "@/lib/api";
 import { createSlug } from "@/lib/slug";
 

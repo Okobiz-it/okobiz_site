@@ -1,4 +1,4 @@
-﻿import WebThemeDetailClient from "./WebThemeDetailClient";
+﻿import WebThemeDetailClient from "../../../features/webthemes/WebThemeDetailClient";
 
 export default function Page() {
   return <WebThemeDetailClient />;

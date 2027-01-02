@@ -18,9 +18,9 @@ import {
   Clock,
   ExternalLink
 } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
-import HireUsModal from "@/components/HireUsModal";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
+import HireUsModal from "@/components/modals/HireUsModal";
 import { ServiceClientItem, AmenityClientItem, sendHireUsInquiry } from "@/lib/api";
 
 interface CategoryLandingViewProps {

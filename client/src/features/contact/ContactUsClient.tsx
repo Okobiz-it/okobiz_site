@@ -4,8 +4,8 @@ import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Phone, Mail, Clock, MapPin, Send } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
 import { sendContactMessage } from "@/lib/api";
 
 export default function ContactUsPage() {

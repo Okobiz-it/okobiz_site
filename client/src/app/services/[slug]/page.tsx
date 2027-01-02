@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
-import ServiceDetailView from "@/components/ServiceDetailView";
+import ServiceDetailView from "@/components/shared/ServiceDetailView";
 import { getServiceBySlug, getServices } from "@/lib/api";
 
 export const dynamic = "force-dynamic";

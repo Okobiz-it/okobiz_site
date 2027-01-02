@@ -1,4 +1,4 @@
-﻿import HomePageClient from "./HomePageClient";
+﻿import HomePageClient from "../features/home/HomePageClient";
 
 export default function Page() {
   return <HomePageClient />;

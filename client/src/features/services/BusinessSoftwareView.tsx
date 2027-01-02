@@ -21,9 +21,9 @@ import {
 import { ProductItem } from "@/data/mockData";
 import { getProducts, ServiceClientItem } from "@/lib/api";
 import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import SectionLoader from "@/components/SectionLoader";
-import DataLoadError from "@/components/DataLoadError";
-import HireUsModal from "@/components/HireUsModal";
+import SectionLoader from "@/components/feedback/SectionLoader";
+import DataLoadError from "@/components/feedback/DataLoadError";
+import HireUsModal from "@/components/modals/HireUsModal";
 
 interface BusinessSoftwareViewProps {
   service: ServiceClientItem;

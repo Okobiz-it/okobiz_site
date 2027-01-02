@@ -20,7 +20,7 @@ import {
 import { ServiceClientItem, AmenityClientItem } from "@/lib/api";
 import { createSlug } from "@/lib/slug";
 import { isYouTubeUrl, getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import HireUsModal from "@/components/HireUsModal";
+import HireUsModal from "@/components/modals/HireUsModal";
 
 interface AmenityLandingViewProps {
   service: ServiceClientItem;

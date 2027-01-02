@@ -3,19 +3,19 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Layers, Phone } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
-import UniversalLoader from "@/components/UniversalLoader";
-import DataLoadError from "@/components/DataLoadError";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
+import UniversalLoader from "@/components/feedback/UniversalLoader";
+import DataLoadError from "@/components/feedback/DataLoadError";
 import {
   ServiceClientItem,
   getServices,
   getServiceBySlug
 } from "@/lib/api";
-import BusinessSoftwareView from "./services/BusinessSoftwareView";
-import AmenityLandingView from "./services/AmenityLandingView";
-import AdMediaView from "./services/AdMediaView";
-import EventManagementView from "./services/EventManagementView";
+import BusinessSoftwareView from "../../features/services/BusinessSoftwareView";
+import AmenityLandingView from "../../features/services/AmenityLandingView";
+import AdMediaView from "../../features/services/AdMediaView";
+import EventManagementView from "../../features/services/EventManagementView";
 
 interface ServiceDetailViewProps {
   slug: string;

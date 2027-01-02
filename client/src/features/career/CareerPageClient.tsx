@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import TalkCta from "@/components/TalkCta";
+import TalkCta from "@/components/shared/TalkCta";
 import { getJobs, JobItem } from "@/lib/api";
 import CareerHero from "./components/CareerHero";
 import EngineeringCulture from "./components/EngineeringCulture";

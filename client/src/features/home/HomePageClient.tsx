@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import TalkCta from "@/components/TalkCta";
+import TalkCta from "@/components/shared/TalkCta";
 import {
   Play,
   ArrowRight,
@@ -20,7 +20,7 @@ import {
   Lightbulb,
   MonitorSmartphone
 } from "lucide-react";
-import ClientStepSlider from "@/components/ClientStepSlider";
+import ClientStepSlider from "@/components/shared/ClientStepSlider";
 import { getHeroSlides, getFaqs, HeroSlideItem, FaqItemType } from "@/lib/api";
 
 const TICKER_ITEMS = [

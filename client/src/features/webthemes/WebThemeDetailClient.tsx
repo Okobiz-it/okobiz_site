@@ -13,12 +13,12 @@ import {
   ArrowLeft,
   AlertCircle
 } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
-import UniversalLoader from "@/components/UniversalLoader";
-import DataLoadError from "@/components/DataLoadError";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
+import UniversalLoader from "@/components/feedback/UniversalLoader";
+import DataLoadError from "@/components/feedback/DataLoadError";
 import { useEffect } from "react";
-import PreviewModal from "@/components/PreviewModal";
+import PreviewModal from "@/components/modals/PreviewModal";
 import { ThemeItem } from "@/data/mockData";
 import { sendOrder, getThemes } from "@/lib/api";
 import { renderRichText } from "@/lib/richText";

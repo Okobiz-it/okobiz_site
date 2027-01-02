@@ -3,10 +3,10 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Calendar, User, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import PageBanner from "@/components/PageBanner";
-import TalkCta from "@/components/TalkCta";
-import SectionLoader from "@/components/SectionLoader";
-import DataLoadError from "@/components/DataLoadError";
+import PageBanner from "@/components/layout/PageBanner";
+import TalkCta from "@/components/shared/TalkCta";
+import SectionLoader from "@/components/feedback/SectionLoader";
+import DataLoadError from "@/components/feedback/DataLoadError";
 import { BlogItem } from "@/data/mockData";
 import { getBlogs } from "@/lib/api";
 import { cleanSnippet } from "@/lib/richText";
