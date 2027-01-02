@@ -1,4 +1,4 @@
-﻿import { requireAdmin } from "@/lib/server/auth";
+import { requireAdmin } from "@/lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/server/mongodb";
 import { CrmCustomerModel } from "@/models/CrmRecord";
