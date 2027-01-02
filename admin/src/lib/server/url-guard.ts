@@ -2,10 +2,12 @@ import path from "path";
 
 export const ALLOWED_DOCUMENT_HOSTS = [
   "res.cloudinary.com",
+  "api.cloudinary.com",
   "okobiz.com",
   "bizpos.okobiz.com",
   "bizpharma-api.okobiz.com",
   "restobiz-api.okobiz.com",
+  "okobizadmin.vercel.app",
 ];
 
 export const ALLOWED_DOCUMENT_CONTENT_TYPES = [
@@ -116,14 +118,48 @@ export async function readResponseWithLimit(
   return merged.buffer;
 }
 
+export async function fetchWithValidatedRedirects(
+  initialUrl: string,
+  allowedHosts: string[] = ALLOWED_DOCUMENT_HOSTS,
+  options: { timeoutMs?: number; cache?: RequestCache; maxRedirects?: number } = {}
+): Promise<Response> {
+  let currentUrl = initialUrl;
+  const maxRedirects = options.maxRedirects ?? 3;
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const response = await fetch(currentUrl, {
+      redirect: "manual",
+      cache: options.cache ?? "no-store",
+      signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
+    });
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location || hop === maxRedirects) {
+        throw new Error("Blocked or excessive redirect while fetching document.");
+      }
+      const nextUrl = new URL(location, currentUrl).toString();
+      const validated = isAllowedRemoteUrl(nextUrl, allowedHosts);
+      if (!validated) {
+        throw new Error("Redirect target host is not allowlisted.");
+      }
+      currentUrl = validated.toString();
+      continue;
+    }
+
+    return response;
+  }
+
+  throw new Error("Exceeded maximum redirect hops.");
+}
+
 export async function fetchSafeDocument(
   url: string,
   options: { maxBytes?: number; timeoutMs?: number; cache?: RequestCache } = {}
 ): Promise<{ response: Response; buffer?: ArrayBuffer; contentType: string }> {
-  const response = await fetch(url, {
-    redirect: "error",
+  const response = await fetchWithValidatedRedirects(url, ALLOWED_DOCUMENT_HOSTS, {
     cache: options.cache ?? "no-store",
-    signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
+    timeoutMs: options.timeoutMs ?? 15000,
   });
 
   const contentType = response.headers.get("content-type") || "application/pdf";

@@ -61,29 +61,49 @@ async function isValidJwtToken(token: string | undefined): Promise<boolean> {
   }
 }
 
-function getAllowedOrigins(): Set<string> {
+function isAllowedOrigin(origin: string): boolean {
+  const normalized = origin.trim().replace(/\/+$/, "");
+  if (!normalized) return false;
+
   const configured = (process.env.ALLOWED_ORIGINS || "")
     .split(",")
     .map((o) => o.trim().replace(/\/+$/, ""))
     .filter(Boolean);
   const clientUrl = (process.env.NEXT_PUBLIC_CLIENT_URL || "").trim().replace(/\/+$/, "");
-  const defaults = [
-    "https://okobiz.com",
-    "https://www.okobiz.com",
-    "https://okobizclient.vercel.app",
-    "https://okobizadmin.vercel.app",
-    ...(process.env.NODE_ENV !== "production"
-      ? ["http://localhost:3000", "http://localhost:3001", "http://localhost:3005"]
-      : []),
-  ];
-  const all = [...defaults, ...configured];
-  if (clientUrl) all.push(clientUrl);
-  return new Set(all);
+  if (configured.includes(normalized) || (clientUrl && clientUrl === normalized)) {
+    return true;
+  }
+
+  try {
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase();
+
+    if (
+      parsed.protocol === "https:" &&
+      (host === "okobiz.com" ||
+        host.endsWith(".okobiz.com") ||
+        /^okobiz[a-z0-9-]*\.vercel\.app$/i.test(host))
+    ) {
+      return true;
+    }
+
+    if (
+      process.env.NODE_ENV !== "production" &&
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (host === "localhost" || host === "127.0.0.1")
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
 }
 
 function applyCorsHeaders(request: NextRequest, response: NextResponse): NextResponse {
   const origin = request.headers.get("origin")?.trim().replace(/\/+$/, "");
-  if (origin && getAllowedOrigins().has(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     response.headers.set("Access-Control-Allow-Origin", origin);
     response.headers.set("Access-Control-Allow-Credentials", "true");
     response.headers.set("Vary", "Origin");

@@ -1,24 +1,24 @@
 import { requireAdmin } from "@/lib/server/auth";
+import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import FaqItem from "@/models/FaqItem";
 
-const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" };
-
-export async function GET() {
+export async function GET(req: Request) {
+  const headers = getPublicCmsCacheHeaders(req, 120, 600);
   try {
     const db = await connectDB();
     if (db) {
       const faqs = await FaqItem.find().sort({ order: 1 }).lean();
-      return NextResponse.json({ success: true, data: faqs }, { headers: PUBLIC_CACHE });
+      return NextResponse.json({ success: true, data: faqs }, { headers });
     }
   } catch (err: any) {
     console.warn("MongoDB GET faqs error:", err.message);
   }
   const store = getDataStore();
-  return NextResponse.json({ success: true, data: store.faqs || [] }, { headers: PUBLIC_CACHE });
+  return NextResponse.json({ success: true, data: store.faqs || [] }, { headers });
 }
 
 export async function POST(req: Request) {

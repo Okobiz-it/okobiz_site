@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/server/auth";
+import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
@@ -105,7 +106,7 @@ export async function GET(req: Request) {
 
   await ensureCanonicalServicesInDbAndStore();
 
-  const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+  const PUBLIC_CACHE = getPublicCmsCacheHeaders(req, 60, 300);
 
   try {
     const db = await connectDB();

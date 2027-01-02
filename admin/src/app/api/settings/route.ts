@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/server/auth";
+import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
@@ -50,7 +51,8 @@ function pickAllowedSettings(body: Record<string, any>) {
   return safe;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const headers = getPublicCmsCacheHeaders(req, 120, 600);
   try {
     const db = await connectDB();
     if (db) {
@@ -58,7 +60,7 @@ export async function GET() {
       if (setting) {
         return NextResponse.json(
           { success: true, data: stripSensitiveSettings(setting) },
-          { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } }
+          { headers }
         );
       }
     }
@@ -68,7 +70,7 @@ export async function GET() {
   const store = getDataStore();
   return NextResponse.json(
     { success: true, data: stripSensitiveSettings(store.settings) },
-    { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } }
+    { headers }
   );
 }
 

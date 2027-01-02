@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/server/auth";
+import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
@@ -7,9 +8,8 @@ import ProductItem from "@/models/ProductItem";
 import { deleteFromCloudinary } from "@/lib/server/cloudinary";
 import { createSlug } from "@/lib/utils/slug";
 
-const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
-
 export async function GET(req: Request) {
+  const PUBLIC_CACHE = getPublicCmsCacheHeaders(req, 60, 300);
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

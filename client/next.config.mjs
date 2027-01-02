@@ -1,15 +1,17 @@
 /** @type {import('next').NextConfig} */
 const isProd = process.env.NODE_ENV === "production";
+const devHttp = isProd ? "" : " http://localhost:* http://127.0.0.1:*";
+const devWs = isProd ? "" : " ws://localhost:* ws://127.0.0.1:*";
 
 const cspHeader = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' https: blob:",
-  "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
-  "frame-src 'self' blob: https://res.cloudinary.com https://www.youtube.com https://www.youtube-nocookie.com https://youtube.com",
+  `img-src 'self' data: blob: https:${devHttp}`,
+  `media-src 'self' blob: https:${devHttp}`,
+  `connect-src 'self' https: wss:${devHttp}${devWs}`,
+  `frame-src 'self' blob: https:${devHttp}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

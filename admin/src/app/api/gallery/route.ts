@@ -1,24 +1,24 @@
 import { requireAdmin } from "@/lib/server/auth";
+import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import GalleryItem from "@/models/GalleryItem";
 
-const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
-
-export async function GET() {
+export async function GET(req: Request) {
+  const headers = getPublicCmsCacheHeaders(req, 60, 300);
   try {
     const db = await connectDB();
     if (db) {
       const items = await GalleryItem.find().sort({ order: 1, createdAt: -1 }).lean();
-      return NextResponse.json({ success: true, data: items }, { headers: PUBLIC_CACHE });
+      return NextResponse.json({ success: true, data: items }, { headers });
     }
   } catch (err: any) {
     console.warn("MongoDB GET gallery error:", err.message);
   }
   const store = getDataStore();
-  return NextResponse.json({ success: true, data: store.gallery || [] }, { headers: PUBLIC_CACHE });
+  return NextResponse.json({ success: true, data: store.gallery || [] }, { headers });
 }
 
 export async function POST(req: Request) {

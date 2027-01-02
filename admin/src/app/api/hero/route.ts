@@ -1,24 +1,24 @@
 import { requireAdmin } from "@/lib/server/auth";
+import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import HeroSlide from "@/models/HeroSlide";
 
-const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
-
-export async function GET() {
+export async function GET(req: Request) {
+  const headers = getPublicCmsCacheHeaders(req, 60, 300);
   try {
     const db = await connectDB();
     if (db) {
       const slides = await HeroSlide.find().sort({ order: 1 }).lean();
-      return NextResponse.json({ success: true, data: slides }, { headers: PUBLIC_CACHE });
+      return NextResponse.json({ success: true, data: slides }, { headers });
     }
   } catch (err: any) {
     console.warn("MongoDB GET hero error:", err.message);
   }
   const store = getDataStore();
-  return NextResponse.json({ success: true, data: store.heroSlides || [] }, { headers: PUBLIC_CACHE });
+  return NextResponse.json({ success: true, data: store.heroSlides || [] }, { headers });
 }
 
 export async function POST(req: Request) {

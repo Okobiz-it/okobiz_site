@@ -4,6 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import {
   ALLOWED_DOCUMENT_HOSTS,
+  fetchWithValidatedRedirects,
   isAllowedContentType,
   isAllowedRemoteUrl,
   readResponseWithLimit,
@@ -80,8 +81,17 @@ export async function GET(req: Request) {
       }
     }
 
-    // 2. Strict remote HTTPS allowlist + private-IP SSRF guard (blocks Host-header SSRF too)
-    const parsedUrl = isAllowedRemoteUrl(targetUrl, ALLOWED_DOCUMENT_HOSTS);
+    // 2. If targetUrl is a safe relative path (e.g. /uploads/file.pdf on Vercel), resolve against trusted admin origin
+    let effectiveUrl = targetUrl;
+    if (targetUrl.startsWith("/") && !targetUrl.startsWith("//")) {
+      const trustedAdminBase = (
+        process.env.NEXT_PUBLIC_ADMIN_URL || "https://okobizadmin.vercel.app"
+      ).replace(/\/+$/, "");
+      effectiveUrl = `${trustedAdminBase}${targetUrl}`;
+    }
+
+    // Strict remote HTTPS allowlist + private-IP SSRF guard (blocks Host-header SSRF too)
+    const parsedUrl = isAllowedRemoteUrl(effectiveUrl, ALLOWED_DOCUMENT_HOSTS);
     if (!parsedUrl) {
       return NextResponse.json(
         { error: "Invalid or disallowed document URL" },
@@ -96,10 +106,7 @@ export async function GET(req: Request) {
         const publicId = match ? match[0].replace(/^\/+/, "") : `okobiz/${filename}`;
         const signedUrl = getCloudinarySignedUrl(publicId);
         if (signedUrl) {
-          const cloudRes = await fetch(signedUrl, {
-            redirect: "error",
-            signal: AbortSignal.timeout(15000),
-          });
+          const cloudRes = await fetchWithValidatedRedirects(signedUrl, ALLOWED_DOCUMENT_HOSTS);
           if (cloudRes.ok && isAllowedContentType(cloudRes.headers.get("content-type"))) {
             const buffer = await readResponseWithLimit(cloudRes);
             return new Response(buffer, {
@@ -118,11 +125,11 @@ export async function GET(req: Request) {
       }
     }
 
-    // 4. Hardened upstream fetch (no redirects, timeout, byte cap, MIME check)
-    const upstreamRes = await fetch(parsedUrl.toString(), {
-      redirect: "error",
-      signal: AbortSignal.timeout(15000),
-    });
+    // 4. Hardened upstream fetch (validated redirects, timeout, byte cap, MIME check)
+    const upstreamRes = await fetchWithValidatedRedirects(
+      parsedUrl.toString(),
+      ALLOWED_DOCUMENT_HOSTS
+    );
     if (upstreamRes.ok) {
       const contentType = upstreamRes.headers.get("content-type") || "application/pdf";
       if (!isAllowedContentType(contentType)) {
