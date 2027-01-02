@@ -88,7 +88,7 @@ function isAllowedOrigin(origin: string): boolean {
     }
 
     if (
-      process.env.NODE_ENV !== "production" &&
+      !process.env.VERCEL &&
       (parsed.protocol === "http:" || parsed.protocol === "https:") &&
       (host === "localhost" || host === "127.0.0.1")
     ) {

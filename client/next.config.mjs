@@ -1,17 +1,18 @@
 /** @type {import('next').NextConfig} */
 const isProd = process.env.NODE_ENV === "production";
-const devHttp = isProd ? "" : " http://localhost:* http://127.0.0.1:*";
-const devWs = isProd ? "" : " ws://localhost:* ws://127.0.0.1:*";
+const isVercel = Boolean(process.env.VERCEL);
+const localHttp = isVercel ? "" : " http://localhost:* http://127.0.0.1:*";
+const localWs = isVercel ? "" : " ws://localhost:* ws://127.0.0.1:*";
 
 const cspHeader = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  `img-src 'self' data: blob: https:${devHttp}`,
-  `media-src 'self' blob: https:${devHttp}`,
-  `connect-src 'self' https: wss:${devHttp}${devWs}`,
-  `frame-src 'self' blob: https:${devHttp}`,
+  `img-src 'self' data: blob: https:${localHttp}`,
+  `media-src 'self' blob: https:${localHttp}`,
+  `connect-src 'self' https: wss:${localHttp}${localWs}`,
+  `frame-src 'self' blob: https:${localHttp}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
