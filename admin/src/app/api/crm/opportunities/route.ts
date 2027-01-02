@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/server/mongodb";
 import { CrmOpportunityModel, CrmProjectModel } from "@/models/CrmRecord";
 import { getCrmStore, saveCrmStore } from "@/lib/server/crm-store";
-import { getAdminSession } from "@/lib/server/auth";
+import { requireAdmin } from "@/lib/server/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get("customer_id") || "";
     const salespersonId = searchParams.get("salesperson_id") || "";
@@ -38,7 +40,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getAdminSession();
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const session = auth.session;
     const body = await req.json();
     if (!body.title?.trim() || !body.customer_id) {
       return NextResponse.json(
@@ -104,6 +108,8 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
     const id = String(body._id || body.id || "");
     if (!id) {
@@ -183,6 +189,8 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id") || "";
     const store = getCrmStore();

@@ -1,12 +1,71 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-export function proxy(request: NextRequest) {
+function base64UrlToUint8Array(input: string): Uint8Array {
+  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function getProxyJwtSecret(): string | null {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") return null;
+  return "dev-only-jwt-secret-change-in-production";
+}
+
+async function isValidJwtToken(token: string | undefined): Promise<boolean> {
+  if (!token) return false;
+  const secret = getProxyJwtSecret();
+  if (!secret) return false;
+
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [headerB64, payloadB64, signatureB64] = parts;
+
+  try {
+    const header = JSON.parse(new TextDecoder().decode(base64UrlToUint8Array(headerB64)));
+    if (header?.alg !== "HS256") return false;
+
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+
+    const data = encoder.encode(`${headerB64}.${payloadB64}`);
+    const signature = base64UrlToUint8Array(signatureB64);
+    const verified = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      signature as BufferSource,
+      data as BufferSource
+    );
+    if (!verified) return false;
+
+    const payload = JSON.parse(new TextDecoder().decode(base64UrlToUint8Array(payloadB64)));
+    if (typeof payload?.exp === "number" && payload.exp * 1000 <= Date.now()) {
+      return false;
+    }
+    return Boolean(payload?.email && payload?.role);
+  } catch {
+    return false;
+  }
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. CORS support for all /api routes
+  // 1. CORS support for all /api routes (tightened in Phase 2)
   if (pathname.startsWith("/api/")) {
-    // Handle preflight OPTIONS requests immediately
     if (request.method === "OPTIONS") {
       const response = new NextResponse(null, { status: 204 });
       response.headers.set("Access-Control-Allow-Origin", "*");
@@ -24,18 +83,29 @@ export function proxy(request: NextRequest) {
   }
 
   const token = request.cookies.get("admin_token")?.value;
+  const hasValidSession = await isValidJwtToken(token);
 
-  // 2. Protect all /dashboard routes
+  // 2. Protect all /dashboard routes with verified JWT signature + expiry
   if (pathname.startsWith("/dashboard")) {
-    if (!token) {
+    if (!hasValidSession) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("from", pathname);
-      return NextResponse.redirect(loginUrl);
+      const response = NextResponse.redirect(loginUrl);
+      if (token) {
+        response.cookies.set("admin_token", "", {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          expires: new Date(0),
+          path: "/",
+        });
+      }
+      return response;
     }
   }
 
-  // 3. Redirect logged in user away from /login
-  if (pathname === "/login" && token) {
+  // 3. Redirect only genuinely authenticated users away from /login
+  if (pathname === "/login" && hasValidSession) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 

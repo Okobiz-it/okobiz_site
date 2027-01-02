@@ -1,12 +1,13 @@
 "use client";
 import React, { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
+import { Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck } from "lucide-react";
+import { safeRelativeRedirect } from "@/lib/utils/safe-redirect";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const from = searchParams.get("from") || "/dashboard";
+  const from = safeRelativeRedirect(searchParams.get("from"), "/dashboard");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,12 +41,6 @@ function LoginForm() {
     }
   };
 
-  const fillQuickDemo = () => {
-    setEmail("admin@okobiz.com");
-    setPassword("admin123");
-    setError("");
-  };
-
   return (
     <div className="glass-panel p-8 sm:p-10 rounded-2xl shadow-2xl border border-gray-800/80 bg-[#131417]/95">
       {/* Logo & Header */}
@@ -59,21 +54,6 @@ function LoginForm() {
         </div>
         <h1 className="text-2xl font-extrabold text-white tracking-tight">Admin Portal</h1>
         <p className="text-gray-400 text-xs mt-1.5">Manage contents, media assets, and business records</p>
-      </div>
-
-      {/* Quick Demo Credentials Badge */}
-      <div className="mb-6 p-3.5 rounded-xl bg-[#1C2029] border border-blue-900/40 flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2 text-gray-300">
-          <Sparkles size={16} className="text-[#3368B2]" />
-          <span>Default: <strong className="text-white">admin@okobiz.com</strong> / <strong className="text-white">admin123</strong></span>
-        </div>
-        <button
-          type="button"
-          onClick={fillQuickDemo}
-          className="text-[#3368B2] hover:text-blue-400 font-semibold underline text-[11px] ml-2 shrink-0"
-        >
-          Auto-fill
-        </button>
       </div>
 
       {error && (

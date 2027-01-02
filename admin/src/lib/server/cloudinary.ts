@@ -2,9 +2,9 @@ import { v2 as cloudinary } from "cloudinary";
 import sharp from "sharp";
 
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || "dccui8s58",
-  api_key: process.env.CLOUDINARY_API_KEY || "767929161499491",
-  api_secret: process.env.CLOUDINARY_API_SECRET || "iYSZfjkpTof49FIT2rW7wBPoUco",
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
   secure: true
 });
 

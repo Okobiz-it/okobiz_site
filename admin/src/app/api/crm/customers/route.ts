@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/server/mongodb";
 import { CrmCustomerModel } from "@/models/CrmRecord";
 import { getCrmStore, saveCrmStore } from "@/lib/server/crm-store";
-import { getAdminSession } from "@/lib/server/auth";
+import { requireAdmin } from "@/lib/server/auth";
 import { FunnelStageCode } from "@/types/crm";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +55,8 @@ function normalizeStage(raw: string): FunnelStageCode {
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     const search = (searchParams.get("search") || "").toLowerCase().trim();
     const stage = searchParams.get("stage") || "";
@@ -111,7 +113,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getAdminSession();
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const session = auth.session;
     const body = await req.json();
     const store = getCrmStore();
 

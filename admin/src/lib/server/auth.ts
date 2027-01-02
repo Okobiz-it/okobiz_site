@@ -4,17 +4,14 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-const JWT_SECRET =
-  process.env.JWT_SECRET ||
-  (process.env.NODE_ENV === "production"
-    ? (() => {
-        console.warn("[security] JWT_SECRET is not set in production environment.");
-        return "okobiz_admin_super_secret_jwt_key_2026_secure";
-      })()
-    : "okobiz_admin_super_secret_jwt_key_2026_secure");
-
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@okobiz.com";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("[security] JWT_SECRET environment variable must be set in production.");
+  }
+  return "dev-only-jwt-secret-change-in-production";
+}
 
 export interface AdminPayload {
   email: string;
@@ -23,12 +20,12 @@ export interface AdminPayload {
 }
 
 export function signToken(payload: AdminPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
 }
 
 export function verifyToken(token: string): AdminPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as AdminPayload;
+    return jwt.verify(token, getJwtSecret()) as AdminPayload;
   } catch {
     return null;
   }
@@ -60,7 +57,17 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export function checkDefaultCredentials(email: string, pass: string): boolean {
-  return safeEqual(email.trim().toLowerCase(), ADMIN_EMAIL.trim().toLowerCase()) && safeEqual(pass, ADMIN_PASSWORD);
+  // Never allow default fallback credentials in production unless explicitly configured via env
+  const envEmail = process.env.ADMIN_EMAIL?.trim();
+  const envPassword = process.env.ADMIN_PASSWORD;
+  if (process.env.NODE_ENV === "production") {
+    if (!envEmail || !envPassword) return false;
+    return safeEqual(email.trim().toLowerCase(), envEmail.toLowerCase()) && safeEqual(pass, envPassword);
+  }
+  const devEmail = envEmail || "admin@okobiz.com";
+  const devPassword = envPassword || "";
+  if (!devPassword) return false;
+  return safeEqual(email.trim().toLowerCase(), devEmail.toLowerCase()) && safeEqual(pass, devPassword);
 }
 
 export { bcrypt };

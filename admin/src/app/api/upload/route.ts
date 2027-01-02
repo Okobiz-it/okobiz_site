@@ -174,6 +174,8 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(req.url);
     let targetUrl = searchParams.get("url") || "";
     if (!targetUrl) {

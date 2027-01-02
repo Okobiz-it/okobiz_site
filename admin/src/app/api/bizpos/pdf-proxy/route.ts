@@ -1,47 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/server/auth";
-
-function isAllowedDocumentUrl(rawUrl: string): URL | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:") return null;
-    const host = parsed.hostname.toLowerCase();
-    // Block loopback, link-local / cloud metadata, and private RFC1918 ranges (SSRF guard)
-    if (
-      host === "localhost" ||
-      host === "0.0.0.0" ||
-      host.startsWith("127.") ||
-      host.startsWith("10.") ||
-      host.startsWith("192.168.") ||
-      host.startsWith("169.254.") ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-      host.includes(":")
-    ) {
-      return null;
-    }
-    const allowedHosts = ["res.cloudinary.com", "okobiz.com", "bizpos.okobiz.com", "bizpharma-api.okobiz.com"];
-    const isAllowed = allowedHosts.some((h) => host === h || host.endsWith(`.${h}`));
-    return isAllowed ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function sanitizeFileName(rawName: string): string {
-  return rawName.replace(/[^a-zA-Z0-9._-]/g, "_") || "document.pdf";
-}
+import { requireAdmin } from "@/lib/server/auth";
+import {
+  ALLOWED_DOCUMENT_HOSTS,
+  fetchSafeDocument,
+  isAllowedRemoteUrl,
+  sanitizeDocumentFilename,
+} from "@/lib/server/url-guard";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getAdminSession();
-    if (!session) {
-      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
 
     const rawUrl = req.nextUrl.searchParams.get("url") || "";
     const isDownload = req.nextUrl.searchParams.get("download") === "1";
 
-    const parsedUrl = isAllowedDocumentUrl(rawUrl);
+    const parsedUrl = isAllowedRemoteUrl(rawUrl, ALLOWED_DOCUMENT_HOSTS);
     if (!parsedUrl) {
       return NextResponse.json(
         { success: false, message: "Invalid or disallowed document URL" },
@@ -49,13 +23,12 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const upstream = await fetch(parsedUrl.toString(), { cache: "no-store" });
-    if (upstream.ok) {
-      const arrayBuffer = await upstream.arrayBuffer();
-      const contentType = upstream.headers.get("content-type") || "application/pdf";
-      const fileName = sanitizeFileName(parsedUrl.pathname.split("/").pop() || "document.pdf");
-
-      return new NextResponse(arrayBuffer, {
+    const { response, buffer, contentType } = await fetchSafeDocument(parsedUrl.toString(), {
+      cache: "no-store",
+    });
+    if (response.ok && buffer) {
+      const fileName = sanitizeDocumentFilename(parsedUrl.pathname.split("/").pop() || "document.pdf");
+      return new NextResponse(buffer, {
         status: 200,
         headers: {
           "Content-Type": contentType,
@@ -67,7 +40,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (
-      (upstream.status === 401 || upstream.status === 403) &&
+      (response.status === 401 || response.status === 403) &&
       parsedUrl.hostname === "res.cloudinary.com" &&
       parsedUrl.pathname.includes("/image/upload/")
     ) {
@@ -75,30 +48,32 @@ export async function GET(req: NextRequest) {
         .toString()
         .replace("/image/upload/", "/image/upload/pg_1/")
         .replace(/\.pdf(\?.*)?$/i, ".png$1");
-      const pngRes = await fetch(pngUrl, { cache: "no-store" });
-      if (pngRes.ok) {
-        const pngBuf = await pngRes.arrayBuffer();
-        const fileName = sanitizeFileName(
-          (parsedUrl.pathname.split("/").pop() || "document").replace(/\.pdf$/i, ".png")
-        );
-        return new NextResponse(pngBuf, {
-          status: 200,
-          headers: {
-            "Content-Type": "image/png",
-            "Content-Disposition": `${isDownload ? "attachment" : "inline"}; filename="${fileName}"`,
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+      const safePngUrl = isAllowedRemoteUrl(pngUrl, ALLOWED_DOCUMENT_HOSTS);
+      if (safePngUrl) {
+        const pngResult = await fetchSafeDocument(safePngUrl.toString(), { cache: "no-store" });
+        if (pngResult.response.ok && pngResult.buffer) {
+          const fileName = sanitizeDocumentFilename(
+            (parsedUrl.pathname.split("/").pop() || "document").replace(/\.pdf$/i, ".png")
+          );
+          return new NextResponse(pngResult.buffer, {
+            status: 200,
+            headers: {
+              "Content-Type": "image/png",
+              "Content-Disposition": `${isDownload ? "attachment" : "inline"}; filename="${fileName}"`,
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
+        }
       }
     }
 
     return NextResponse.json(
       {
         success: false,
-        message: `Document host returned HTTP ${upstream.status}.`,
+        message: `Document host returned HTTP ${response.status}.`,
       },
-      { status: upstream.status }
+      { status: response.status }
     );
   } catch (error) {
     return NextResponse.json(
