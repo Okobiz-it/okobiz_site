@@ -1,8 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/server/mongodb";
-import { CrmCustomerModel } from "@/models/CrmRecord";
-import { getCrmStore, saveCrmStore } from "@/lib/server/crm-store";
 import { requireAdmin } from "@/lib/server/auth";
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
+import { CrmCustomerModel, CrmSalesmanModel } from "@/models/CrmRecord";
 import { FunnelStageCode } from "@/types/crm";
 
 export const dynamic = "force-dynamic";
@@ -16,23 +15,6 @@ function generateCustomerCode(existing: any[], offset: number = 0): string {
     .filter((n) => !isNaN(n));
   const next = (nums.length > 0 ? Math.max(...nums) : 106) + 1 + offset;
   return `OKB-C-${String(next).padStart(4, "0")}`;
-}
-
-function normalizePhone(phone: string): string {
-  return String(phone || "").replace(/\D/g, "").slice(-10);
-}
-
-function findDuplicateCustomer(existing: any[], phone?: string, email?: string) {
-  const normPhone = normalizePhone(phone || "");
-  const normEmail = String(email || "").trim().toLowerCase();
-
-  return existing.find((c) => {
-    const cPhone = normalizePhone(c.phone || "");
-    const cEmail = String(c.email || "").trim().toLowerCase();
-    if (normPhone && normPhone.length >= 6 && cPhone === normPhone) return true;
-    if (normEmail && cEmail && cEmail === normEmail) return true;
-    return false;
-  });
 }
 
 const VALID_STAGES: FunnelStageCode[] = [
@@ -57,6 +39,9 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const search = (searchParams.get("search") || "").toLowerCase().trim();
     const stage = searchParams.get("stage") || "";
@@ -64,16 +49,7 @@ export async function GET(req: NextRequest) {
     const industry = searchParams.get("industry") || "";
     const salesmanId = searchParams.get("salesman_id") || "";
 
-    const store = getCrmStore();
-    let customers: any[] = [];
-
-    const db = await connectDB();
-    if (db) {
-      try {
-        customers = await CrmCustomerModel.find({}).sort({ created_at: -1 }).lean();
-      } catch {}
-    }
-    if (customers.length === 0) customers = store.customers || [];
+    const customers: any[] = await CrmCustomerModel.find({}).sort({ created_at: -1 }).lean();
 
     const filtered = customers.filter((c) => {
       if (stage && stage !== "ALL" && c.funnel_stage !== stage) return false;
@@ -107,7 +83,7 @@ export async function GET(req: NextRequest) {
       nextCustomerCode: generateCustomerCode(customers),
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to fetch customers" }, { status: 500 });
   }
 }
 
@@ -115,13 +91,19 @@ export async function POST(req: NextRequest) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const session = auth.session;
     const body = await req.json();
-    const store = getCrmStore();
 
-    // Resolve logged-in salesperson
+    const [existingCustomers, salesmen] = await Promise.all([
+      CrmCustomerModel.find({}, { customer_code: 1 }).lean() as Promise<any[]>,
+      CrmSalesmanModel.find({}).lean() as Promise<any[]>,
+    ]);
+
     const sessionName = session?.name || "Super Admin";
-    const matchedSalesman = (store.salesmen || []).find(
+    const matchedSalesman = salesmen.find(
       (s) =>
         s.email?.toLowerCase() === String(session?.email || "").toLowerCase() ||
         s.name?.toLowerCase() === sessionName.toLowerCase()
@@ -129,12 +111,11 @@ export async function POST(req: NextRequest) {
     const defaultSalesmanId = String(matchedSalesman?._id || session?.email || "");
     const defaultSalesmanName = matchedSalesman?.name || sessionName;
 
-    // ── Bulk CSV Import ──
+    // Bulk CSV Import
     if (Array.isArray(body.bulk_csv_rows)) {
       let importedCount = 0;
       let skippedCount = 0;
       const duplicates: string[] = [];
-      const db = await connectDB();
 
       for (let i = 0; i < body.bulk_csv_rows.length; i++) {
         const row = body.bulk_csv_rows[i];
@@ -151,7 +132,7 @@ export async function POST(req: NextRequest) {
         const id = `cus-${Date.now()}-${i}`;
         const newCustomer = {
           _id: id,
-          customer_code: generateCustomerCode(store.customers, importedCount),
+          customer_code: generateCustomerCode(existingCustomers, importedCount),
           customer_type: "Business" as const,
           customer_category: "Corporate",
           customer_tier: "Standard" as const,
@@ -204,26 +185,20 @@ export async function POST(req: NextRequest) {
           updated_at: new Date().toISOString(),
         };
 
-        if (db) {
-          try {
-            await CrmCustomerModel.create(newCustomer);
-          } catch {}
-        }
-        store.customers.unshift(newCustomer);
+        await CrmCustomerModel.create(newCustomer);
         importedCount += 1;
       }
 
-      saveCrmStore(store);
       return NextResponse.json({
         success: true,
         importedCount,
         skippedCount,
         duplicates,
-        message: `Imported ${importedCount} customer(s). Skipped ${skippedCount} duplicate/invalid row(s).`,
+        message: `Imported ${importedCount} customer(s). Skipped ${skippedCount} invalid row(s).`,
       });
     }
 
-    // ── Single Customer Creation ──
+    // Single Customer Creation
     if (!body.customer_name?.trim()) {
       return NextResponse.json({ success: false, message: "Full Name is required" }, { status: 400 });
     }
@@ -240,7 +215,7 @@ export async function POST(req: NextRequest) {
     const newCustomer = {
       ...body,
       _id: id,
-      customer_code: body.customer_code?.trim() || generateCustomerCode(store.customers),
+      customer_code: body.customer_code?.trim() || generateCustomerCode(existingCustomers),
       customer_type: body.customer_type || "Business",
       customer_category: body.customer_category || "Corporate",
       customer_tier: body.customer_tier || "Standard",
@@ -257,7 +232,6 @@ export async function POST(req: NextRequest) {
       payment_tier_ryg: body.payment_tier_ryg || "Y",
       lead_score: Number(body.lead_score ?? 50),
       credit_limit: Number(body.credit_limit || 0),
-      // Auto-assign logged-in salesperson as lead owner
       assigned_salesman_id: body.assigned_salesman_id || defaultSalesmanId,
       assigned_salesman_name: body.assigned_salesman_name || defaultSalesmanName,
       software_interest: body.software_interest || body.requirements_notes || "Custom Software",
@@ -287,18 +261,13 @@ export async function POST(req: NextRequest) {
       updated_at: new Date().toISOString(),
     };
 
-    const db = await connectDB();
-    if (db) {
-      try {
-        await CrmCustomerModel.create(newCustomer);
-      } catch {}
-    }
-
-    store.customers.unshift(newCustomer);
-    saveCrmStore(store);
-
-    return NextResponse.json({ success: true, data: newCustomer, message: "Customer profile created" });
+    const created = await CrmCustomerModel.create(newCustomer);
+    return NextResponse.json({
+      success: true,
+      data: created.toObject ? created.toObject() : created,
+      message: "Customer profile created",
+    });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to create customer" }, { status: 500 });
   }
 }

@@ -1,4 +1,15 @@
 import mongoose from "mongoose";
+import { NextResponse } from "next/server";
+
+export function dbUnavailableResponse() {
+  return NextResponse.json(
+    {
+      success: false,
+      message: "Database connection unavailable. Please check your internet connection and try again.",
+    },
+    { status: 503 }
+  );
+}
 
 const MONGODB_URI = process.env.MONGODB_URI;
 

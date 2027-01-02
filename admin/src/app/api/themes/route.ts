@@ -2,14 +2,13 @@ import { requireAdmin } from "@/lib/server/auth";
 import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
-import { connectDB } from "@/lib/server/mongodb";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import ThemeItem from "@/models/ThemeItem";
 import { deleteFromCloudinary } from "@/lib/server/cloudinary";
 import { createSlug } from "@/lib/utils/slug";
 
 export async function GET(req: Request) {
-  const PUBLIC_CACHE = getPublicCmsCacheHeaders(req, 60, 300);
+  const headers = getPublicCmsCacheHeaders(req, 60, 300);
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
   const slug = searchParams.get("slug");
@@ -17,39 +16,33 @@ export async function GET(req: Request) {
 
   try {
     const db = await connectDB();
-    if (db) {
-      if (target) {
-        const found = await ThemeItem.findOne({
-          $or: [{ _id: target }, { slug: target.toLowerCase() }]
-        }).lean();
-        if (found) return NextResponse.json({ success: true, data: found }, { headers: PUBLIC_CACHE });
-      } else {
-        const themes = await ThemeItem.find().sort({ createdAt: -1 }).lean();
-        return NextResponse.json({ success: true, data: themes }, { headers: PUBLIC_CACHE });
+    if (!db) return dbUnavailableResponse();
+
+    if (target) {
+      const found = await ThemeItem.findOne({
+        $or: [{ _id: target }, { slug: target.toLowerCase() }],
+      }).lean();
+      if (!found) {
+        return NextResponse.json({ success: false, message: "Theme not found" }, { status: 404 });
       }
+      return NextResponse.json({ success: true, data: found }, { headers });
     }
+
+    const themes = await ThemeItem.find().sort({ createdAt: -1 }).lean();
+    return NextResponse.json({ success: true, data: themes }, { headers });
   } catch (err: any) {
-    console.warn("MongoDB GET themes error:", err.message);
+    return NextResponse.json({ success: false, message: err.message || "Failed to fetch themes" }, { status: 500 });
   }
-
-  const store = getDataStore();
-  if (target) {
-    const found = (store.themes || []).find(
-      t => t._id === target || (t.slug && t.slug.toLowerCase() === target.toLowerCase())
-    );
-    if (found) return NextResponse.json({ success: true, data: found }, { headers: PUBLIC_CACHE });
-    return NextResponse.json({ success: false, message: "Theme not found" }, { status: 404 });
-  }
-
-  return NextResponse.json({ success: true, data: store.themes || [] }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
-    const store = getDataStore();
     const targetSlug = createSlug(body.slug || body.websiteTitle || "project") || `project-${Date.now()}`;
     const newTheme = {
       _id: "thm-" + Date.now(),
@@ -62,7 +55,7 @@ export async function POST(req: Request) {
       discountPrice: Number(body.discountPrice) || 0,
       websiteLink: body.websiteLink || "",
       photo: body.photo || (Array.isArray(body.images) && body.images[0]) || "/assets/bdhajj-D468QQtK.png",
-      images: Array.isArray(body.images) ? body.images : (body.photo ? [body.photo] : []),
+      images: Array.isArray(body.images) ? body.images : body.photo ? [body.photo] : [],
       video: body.video || "",
       videoThumbnail: body.videoThumbnail || "",
       popularBadge: Boolean(body.popularBadge),
@@ -72,38 +65,31 @@ export async function POST(req: Request) {
       solution: body.solution || "",
       features: Array.isArray(body.features)
         ? body.features
-        : (body.features ? body.features.split("\n").map((f: string) => f.trim()).filter(Boolean) : []),
+        : body.features
+        ? body.features.split("\n").map((f: string) => f.trim()).filter(Boolean)
+        : [],
       techStack: Array.isArray(body.techStack)
         ? body.techStack
-        : (body.techStack ? body.techStack.split(",").map((t: string) => t.trim()).filter(Boolean) : []),
-      createdAt: new Date().toISOString()
+        : body.techStack
+        ? body.techStack.split(",").map((t: string) => t.trim()).filter(Boolean)
+        : [],
+      createdAt: new Date().toISOString(),
     };
 
-    if (!store.themes) store.themes = [];
-    store.themes.unshift(newTheme);
-    saveDatastore(store);
-
-    let finalDoc = newTheme;
-    const db = await connectDB();
-    if (db) {
-      try {
-        const created = await ThemeItem.create(newTheme);
-        if (created) finalDoc = created.toObject ? created.toObject() : created;
-      } catch (dbErr: any) {
-        console.error("MongoDB ThemeItem create error:", dbErr.message);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: finalDoc });
+    const created = await ThemeItem.create(newTheme);
+    return NextResponse.json({ success: true, data: created.toObject ? created.toObject() : created });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to create theme" }, { status: 500 });
   }
 }
 
 export async function PUT(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     const { _id, ...updates } = body;
     if (!_id) return NextResponse.json({ success: false, message: "ID required" }, { status: 400 });
@@ -128,66 +114,34 @@ export async function PUT(req: Request) {
       updates.images = [updates.photo];
     }
 
-    const store = getDataStore();
-    const idx = store.themes.findIndex(t => t._id === _id);
-    if (idx !== -1) {
-      store.themes[idx] = { ...store.themes[idx], ...updates };
-      saveDatastore(store);
-    }
-
-    let updatedDoc = { _id, ...updates };
-    const db = await connectDB();
-    if (db) {
-      try {
-        const res = await ThemeItem.findByIdAndUpdate(_id, updates, { new: true, upsert: true });
-        if (res) updatedDoc = res.toObject ? res.toObject() : res;
-      } catch (dbErr: any) {
-        console.error("MongoDB ThemeItem update error:", dbErr.message);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: updatedDoc });
+    const res = await ThemeItem.findByIdAndUpdate(_id, updates, { returnDocument: "after", upsert: true }).lean();
+    return NextResponse.json({ success: true, data: res });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to update theme" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "ID required" }, { status: 400 });
 
-    const store = getDataStore();
-    const existing = store.themes?.find(t => t._id === id);
-    if (existing) {
-      if (existing.photo) await deleteFromCloudinary(existing.photo);
-      if (existing.video) await deleteFromCloudinary(existing.video);
-      if (existing.videoThumbnail) await deleteFromCloudinary(existing.videoThumbnail);
-    }
-
-    store.themes = store.themes.filter(t => t._id !== id);
-    saveDatastore(store);
-
-    const db = await connectDB();
-    if (db) {
-      try {
-        const dbDoc = await ThemeItem.findById(id);
-        if (dbDoc) {
-          if (dbDoc.photo && dbDoc.photo !== existing?.photo) await deleteFromCloudinary(dbDoc.photo);
-          if (dbDoc.video && dbDoc.video !== existing?.video) await deleteFromCloudinary(dbDoc.video);
-          if (dbDoc.videoThumbnail && dbDoc.videoThumbnail !== existing?.videoThumbnail) await deleteFromCloudinary(dbDoc.videoThumbnail);
-          await ThemeItem.findByIdAndDelete(id);
-        }
-      } catch (dbErr: any) {
-        console.error("MongoDB ThemeItem delete error:", dbErr.message);
-      }
+    const dbDoc = await ThemeItem.findById(id);
+    if (dbDoc) {
+      if (dbDoc.photo) await deleteFromCloudinary(dbDoc.photo);
+      if (dbDoc.video) await deleteFromCloudinary(dbDoc.video);
+      if (dbDoc.videoThumbnail) await deleteFromCloudinary(dbDoc.videoThumbnail);
+      await ThemeItem.findByIdAndDelete(id);
     }
 
     return NextResponse.json({ success: true, message: "Deleted successfully" });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to delete theme" }, { status: 500 });
   }
 }

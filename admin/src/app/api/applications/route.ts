@@ -2,59 +2,36 @@ import { requireAdmin } from "@/lib/server/auth";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
-import { connectDB } from "@/lib/server/mongodb";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import JobApplication from "@/models/JobApplication";
 import JobOpening from "@/models/JobOpening";
 
 export async function GET(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const jobId = searchParams.get("jobId");
     const status = searchParams.get("status");
     const id = searchParams.get("id");
 
-    const db = await connectDB();
-    if (db) {
-      if (id) {
-        const app = await JobApplication.findById(id);
-        if (app) return NextResponse.json({ success: true, data: app });
-      }
-
-      const query: any = {};
-      if (jobId && jobId !== "all") query.jobId = jobId;
-      if (status && status !== "all") query.status = status;
-
-      const apps = await JobApplication.find(query).sort({ createdAt: -1 }).lean();
-      return NextResponse.json({ success: true, data: apps || [] });
+    if (id) {
+      const app = await JobApplication.findById(id).lean();
+      return NextResponse.json({ success: Boolean(app), data: app || null });
     }
+
+    const query: Record<string, any> = {};
+    if (jobId && jobId !== "all") query.jobId = jobId;
+    if (status && status !== "all") query.status = status;
+
+    const apps = await JobApplication.find(query).sort({ createdAt: -1 }).lean();
+    return NextResponse.json({ success: true, data: apps || [] });
   } catch (err: any) {
-    console.warn("MongoDB GET applications notice:", err.message);
+    return NextResponse.json({ success: false, message: err.message || "Failed to fetch applications" }, { status: 500 });
   }
-
-  // Fallback to dataStore
-  const store = getDataStore();
-  let list = store.jobApplications || [];
-  const { searchParams } = new URL(req.url);
-  const jobId = searchParams.get("jobId");
-  const status = searchParams.get("status");
-  const id = searchParams.get("id");
-
-  if (id) {
-    const match = list.find((a: any) => a._id === id);
-    return NextResponse.json({ success: !!match, data: match || null });
-  }
-
-  if (jobId && jobId !== "all") {
-    list = list.filter((a: any) => a.jobId === jobId);
-  }
-  if (status && status !== "all") {
-    list = list.filter((a: any) => a.status === status);
-  }
-
-  return NextResponse.json({ success: true, data: list });
 }
 
 export async function POST(req: Request) {
@@ -66,6 +43,9 @@ export async function POST(req: Request) {
     });
     if (rateLimitRes) return rateLimitRes;
 
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     const { name, email, phone, jobId, resumeUrl } = body;
 
@@ -76,16 +56,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const store = getDataStore();
-
-    // Resolve job title
     let jobTitle = body.jobTitle;
     if (!jobTitle) {
-      const matchJob = (store.jobs || []).find((j: any) => j._id === jobId || j.slug === jobId);
+      const matchJob = await JobOpening.findOne({
+        $or: [{ _id: jobId }, { slug: String(jobId).toLowerCase() }],
+      }).lean() as any;
       jobTitle = matchJob?.title || "Position Application";
     }
 
-    const newApp = {
+    const created = await JobApplication.create({
       _id: body._id || `app-${Date.now()}`,
       jobId,
       jobTitle,
@@ -101,36 +80,20 @@ export async function POST(req: Request) {
       currentCompany: (body.currentCompany || "").trim(),
       expectedSalary: (body.expectedSalary || "").trim(),
       noticePeriod: (body.noticePeriod || "").trim(),
-      status: "new" as const,
+      status: "new",
       notes: "",
       emailsSent: [],
       createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    if (!store.jobApplications) store.jobApplications = [];
-    store.jobApplications.unshift(newApp);
-    saveDatastore(store);
-
-    let finalDoc = newApp;
-    const db = await connectDB();
-    if (db) {
-      try {
-        const created = await JobApplication.create(newApp);
-        if (created) finalDoc = created.toObject ? created.toObject() : created;
-      } catch (dbErr: any) {
-        console.error("MongoDB JobApplication create error:", dbErr.message);
-      }
-    }
+      updatedAt: new Date().toISOString(),
+    });
 
     return NextResponse.json({
       success: true,
       message: "Application submitted successfully! Our talent acquisition team will review your credentials.",
-      data: finalDoc
+      data: created.toObject ? created.toObject() : created,
     });
   } catch (err: any) {
-    console.error("Applications POST error:", err);
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to submit application" }, { status: 500 });
   }
 }
 
@@ -138,6 +101,9 @@ export async function PUT(req: Request) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     const { _id } = body;
     if (!_id) return NextResponse.json({ success: false, message: "Application ID is required" }, { status: 400 });
@@ -153,57 +119,27 @@ export async function PUT(req: Request) {
       updates.notes = body.notes.slice(0, 5000);
     }
 
-    const store = getDataStore();
-
-    if (!store.jobApplications) store.jobApplications = [];
-    const idx = store.jobApplications.findIndex((a: any) => a._id === _id);
-    if (idx !== -1) {
-      store.jobApplications[idx] = { ...store.jobApplications[idx], ...updates };
-      saveDatastore(store);
-    }
-
-    let updatedDoc = { _id, ...updates };
-    const db = await connectDB();
-    if (db) {
-      try {
-        const res = await JobApplication.findByIdAndUpdate(_id, updates, { new: true });
-        if (res) updatedDoc = res.toObject ? res.toObject() : res;
-      } catch (dbErr: any) {
-        console.error("MongoDB JobApplication update error:", dbErr.message);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: updatedDoc });
+    const res = await JobApplication.findByIdAndUpdate(_id, updates, { returnDocument: "after" }).lean();
+    return NextResponse.json({ success: true, data: res });
   } catch (err: any) {
-    console.error("Applications PUT error:", err);
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to update application" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "ID is required" }, { status: 400 });
 
-    const store = getDataStore();
-    store.jobApplications = (store.jobApplications || []).filter((a: any) => a._id !== id);
-    saveDatastore(store);
-
-    const db = await connectDB();
-    if (db) {
-      try {
-        await JobApplication.deleteOne({ _id: id });
-      } catch (dbErr: any) {
-        console.error("MongoDB JobApplication delete error:", dbErr.message);
-      }
-    }
-
+    await JobApplication.deleteOne({ _id: id });
     return NextResponse.json({ success: true, message: "Application deleted successfully" });
   } catch (err: any) {
-    console.error("Applications DELETE error:", err);
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to delete application" }, { status: 500 });
   }
 }

@@ -2,37 +2,19 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/server/mongodb";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import SiteSetting from "@/models/SiteSetting";
 import { DEFAULT_UNIFIED_TERMS_AND_CONDITIONS } from "@/features/quotations/components/quotation-defaults";
 
 export async function GET() {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
-    let savedTerms: string | undefined;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
 
-    // 1. Try fetching from MongoDB SiteSetting
-    try {
-      const db = await connectDB();
-      if (db) {
-        const setting = await SiteSetting.findOne().lean();
-        if (setting && (setting as any).defaultTermsAndConditions) {
-          savedTerms = (setting as any).defaultTermsAndConditions;
-        }
-      }
-    } catch (dbErr: any) {
-      console.warn("MongoDB GET default terms warning:", dbErr.message);
-    }
-
-    // 2. Fallback to local dataStore if MongoDB returned nothing
-    if (!savedTerms) {
-      const store = getDataStore();
-      if (store.settings && store.settings.defaultTermsAndConditions) {
-        savedTerms = store.settings.defaultTermsAndConditions;
-      }
-    }
+    const setting = await SiteSetting.findOne().lean() as any;
+    const savedTerms = setting?.defaultTermsAndConditions;
 
     return NextResponse.json({
       success: true,
@@ -41,11 +23,7 @@ export async function GET() {
     });
   } catch (err: any) {
     return NextResponse.json(
-      {
-        success: false,
-        message: err.message,
-        defaultTerms: DEFAULT_UNIFIED_TERMS_AND_CONDITIONS,
-      },
+      { success: false, message: err.message || "Failed to fetch default terms" },
       { status: 500 }
     );
   }
@@ -53,8 +31,11 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     const defaultTerms = body.defaultTerms;
 
@@ -65,27 +46,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Always save to local dataStore for immediate offline/local reliability
-    const store = getDataStore();
-    if (!store.settings) {
-      store.settings = {} as any;
-    }
-    store.settings.defaultTermsAndConditions = defaultTerms;
-    saveDatastore(store);
-
-    // 2. Save to MongoDB SiteSetting
-    try {
-      const db = await connectDB();
-      if (db) {
-        await SiteSetting.findOneAndUpdate(
-          {},
-          { $set: { defaultTermsAndConditions: defaultTerms } },
-          { new: true, upsert: true }
-        );
-      }
-    } catch (dbErr: any) {
-      console.warn("MongoDB SiteSetting default terms update warning:", dbErr.message);
-    }
+    await SiteSetting.findOneAndUpdate(
+      {},
+      { $set: { defaultTermsAndConditions: defaultTerms } },
+      { returnDocument: "after", upsert: true }
+    );
 
     return NextResponse.json({
       success: true,
@@ -101,8 +66,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  
   const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;return POST(req);
+  if (auth.errorResponse) return auth.errorResponse;
+  return POST(req);
 }
-

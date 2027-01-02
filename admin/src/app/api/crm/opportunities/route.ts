@@ -1,8 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/server/mongodb";
-import { CrmOpportunityModel, CrmProjectModel } from "@/models/CrmRecord";
-import { getCrmStore, saveCrmStore } from "@/lib/server/crm-store";
 import { requireAdmin } from "@/lib/server/auth";
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
+import {
+  CrmCustomerModel,
+  CrmOpportunityModel,
+  CrmProjectModel,
+  CrmSalesmanModel,
+} from "@/models/CrmRecord";
 
 export const dynamic = "force-dynamic";
 
@@ -10,31 +14,23 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get("customer_id") || "";
     const salespersonId = searchParams.get("salesperson_id") || "";
     const stage = searchParams.get("stage") || "";
 
-    const store = getCrmStore();
-    let opportunities: any[] = [];
-    const db = await connectDB();
-    if (db) {
-      try {
-        opportunities = await CrmOpportunityModel.find({}).sort({ created_at: -1 }).lean();
-      } catch {}
-    }
-    if (opportunities.length === 0) opportunities = store.opportunities || [];
+    const query: Record<string, any> = {};
+    if (customerId) query.customer_id = customerId;
+    if (salespersonId && salespersonId !== "ALL") query.salesperson_id = salespersonId;
+    if (stage && stage !== "ALL") query.stage = stage;
 
-    const filtered = opportunities.filter((o) => {
-      if (customerId && o.customer_id !== customerId) return false;
-      if (salespersonId && salespersonId !== "ALL" && o.salesperson_id !== salespersonId) return false;
-      if (stage && stage !== "ALL" && o.stage !== stage) return false;
-      return true;
-    });
-
-    return NextResponse.json({ success: true, data: filtered });
+    const opportunities = await CrmOpportunityModel.find(query).sort({ created_at: -1 }).lean();
+    return NextResponse.json({ success: true, data: opportunities });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to fetch opportunities" }, { status: 500 });
   }
 }
 
@@ -42,6 +38,9 @@ export async function POST(req: NextRequest) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const session = auth.session;
     const body = await req.json();
     if (!body.title?.trim() || !body.customer_id) {
@@ -51,13 +50,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const store = getCrmStore();
-    const customer = store.customers.find((c) => String(c._id) === String(body.customer_id));
+    const [customer, salesmen, oppCount] = await Promise.all([
+      CrmCustomerModel.findOne({ _id: String(body.customer_id) }).lean() as Promise<any>,
+      CrmSalesmanModel.find({}).lean() as Promise<any[]>,
+      CrmOpportunityModel.countDocuments(),
+    ]);
 
-    // Automatically assign the logged-in salesperson who created this opportunity
-    // NEVER overwrite the original customer owner!
     const sessionName = session?.name || "Super Admin";
-    const matchedSalesman = (store.salesmen || []).find(
+    const matchedSalesman = salesmen.find(
       (s) =>
         s.email?.toLowerCase() === String(session?.email || "").toLowerCase() ||
         s.name?.toLowerCase() === sessionName.toLowerCase()
@@ -66,9 +66,9 @@ export async function POST(req: NextRequest) {
     const creatorName = body.salesperson_name || matchedSalesman?.name || sessionName;
 
     const id = `opp-${Date.now()}`;
-    const code = `OPP-${String((store.opportunities?.length || 200) + 201).padStart(6, "0")}`;
+    const code = `OPP-${String(oppCount + 201).padStart(6, "0")}`;
 
-    const newOpp = {
+    const newOpp: Record<string, any> = {
       _id: id,
       opportunity_code: code,
       title: body.title.trim(),
@@ -85,24 +85,15 @@ export async function POST(req: NextRequest) {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-
-    const db = await connectDB();
-    if (db) {
-      try {
-        await CrmOpportunityModel.create(newOpp);
-      } catch {}
-    }
-
-    store.opportunities.unshift(newOpp);
-    saveCrmStore(store);
+    const created: any = await CrmOpportunityModel.create(newOpp);
 
     return NextResponse.json({
       success: true,
-      data: newOpp,
+      data: created?.toObject ? created.toObject() : newOpp,
       message: "Opportunity created and added to Sales Pipeline",
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to create opportunity" }, { status: 500 });
   }
 }
 
@@ -110,16 +101,16 @@ export async function PUT(req: NextRequest) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     const id = String(body._id || body.id || "");
     if (!id) {
       return NextResponse.json({ success: false, message: "Opportunity ID required" }, { status: 400 });
     }
 
-    const store = getCrmStore();
-    const idx = store.opportunities.findIndex((o) => String(o._id) === id);
-    const existing = idx !== -1 ? store.opportunities[idx] : null;
-
+    const existing = await CrmOpportunityModel.findOne({ _id: id }).lean() as any;
     const updateData: any = {
       ...body,
       updated_at: new Date().toISOString(),
@@ -127,13 +118,10 @@ export async function PUT(req: NextRequest) {
     delete updateData._id;
 
     let createdProject: any = null;
-    const db = await connectDB();
-
-    // Opportunity Conversion: When an opportunity reaches Closed Won,
-    // automatically create an actual Project linked to the customer and opportunity!
     if (updateData.stage === "Closed Won" && existing && !existing.project_id) {
+      const prjCount = await CrmProjectModel.countDocuments();
       const prjId = `prj-${Date.now()}`;
-      const prjCode = `PRJ-${String((store.projects?.length || 300) + 301).padStart(6, "0")}`;
+      const prjCode = `PRJ-${String(prjCount + 301).padStart(6, "0")}`;
       createdProject = {
         _id: prjId,
         project_code: prjCode,
@@ -153,37 +141,26 @@ export async function PUT(req: NextRequest) {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-
-      if (db) {
-        try {
-          await CrmProjectModel.create(createdProject);
-        } catch {}
-      }
-      store.projects.unshift(createdProject);
+      await CrmProjectModel.create(createdProject);
       updateData.project_id = prjId;
     }
 
-    if (db) {
-      try {
-        await CrmOpportunityModel.findOneAndUpdate({ _id: id }, { $set: updateData });
-      } catch {}
-    }
-
-    if (idx !== -1) {
-      store.opportunities[idx] = { ...store.opportunities[idx], ...updateData };
-      saveCrmStore(store);
-    }
+    const updated = await CrmOpportunityModel.findOneAndUpdate(
+      { _id: id },
+      { $set: updateData },
+      { returnDocument: "after" }
+    ).lean();
 
     return NextResponse.json({
       success: true,
-      data: idx !== -1 ? store.opportunities[idx] : updateData,
+      data: updated,
       createdProject,
       message: createdProject
         ? `Opportunity Closed Won! Project ${createdProject.project_code} created.`
         : "Opportunity updated",
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to update opportunity" }, { status: 500 });
   }
 }
 
@@ -191,19 +168,18 @@ export async function DELETE(req: NextRequest) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id") || "";
-    const store = getCrmStore();
-    const db = await connectDB();
-    if (db && id) {
-      try {
-        await CrmOpportunityModel.findOneAndDelete({ _id: id });
-      } catch {}
+    if (!id) {
+      return NextResponse.json({ success: false, message: "Opportunity ID required" }, { status: 400 });
     }
-    store.opportunities = store.opportunities.filter((o) => String(o._id) !== id);
-    saveCrmStore(store);
+
+    await CrmOpportunityModel.findOneAndDelete({ _id: id });
     return NextResponse.json({ success: true, message: "Opportunity deleted" });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to delete opportunity" }, { status: 500 });
   }
 }

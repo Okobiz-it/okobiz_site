@@ -1,4 +1,4 @@
-﻿export type FunnelStageCode =
+export type FunnelStageCode =
   | "Suspect"
   | "Prospect"
   | "C0"

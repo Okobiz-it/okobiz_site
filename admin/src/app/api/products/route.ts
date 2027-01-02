@@ -2,127 +2,67 @@ import { requireAdmin } from "@/lib/server/auth";
 import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
-import { connectDB } from "@/lib/server/mongodb";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import ProductItem from "@/models/ProductItem";
 import { deleteFromCloudinary } from "@/lib/server/cloudinary";
 import { createSlug } from "@/lib/utils/slug";
 
 export async function GET(req: Request) {
-  const PUBLIC_CACHE = getPublicCmsCacheHeaders(req, 60, 300);
+  const headers = getPublicCmsCacheHeaders(req, 60, 300);
   try {
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    const db = await connectDB();
-    if (db) {
-      if (id) {
-        const product = await ProductItem.findOne({
-          $or: [{ _id: id }, { slug: id.toLowerCase() }]
-        }).lean();
-        if (product) {
-          const obj: any = product;
-          if (!obj.slug) obj.slug = obj._id;
-          return NextResponse.json({ success: true, data: obj }, { headers: PUBLIC_CACHE });
-        }
-      } else {
-        let products: any[] = await ProductItem.find().sort({ order: 1, createdAt: -1 }).lean();
-        if (!products || products.length === 0) {
-          // Auto-seed default products into MongoDB
-          const store = getDataStore();
-          if (store.products && store.products.length > 0) {
-            try {
-              await ProductItem.insertMany(store.products);
-              products = await ProductItem.find().sort({ order: 1, createdAt: -1 }).lean();
-            } catch (seedErr: any) {
-              console.warn("MongoDB auto-seed products notice:", seedErr.message);
-            }
-          }
-        }
-        if (products && products.length > 0) {
-          // Backfill any products that have missing or empty slug
-          for (const p of products) {
-            if (!p.slug) {
-              try {
-                await ProductItem.updateOne({ _id: p._id }, { $set: { slug: p._id } });
-              } catch (_) {}
-            }
-          }
-          const mapped = products.map((p: any) => ({
-            ...p,
-            slug: p.slug || p._id
-          }));
-          return NextResponse.json({ success: true, data: mapped }, { headers: PUBLIC_CACHE });
-        }
+    if (id) {
+      const product = await ProductItem.findOne({
+        $or: [{ _id: id }, { slug: id.toLowerCase() }],
+      }).lean() as any;
+      if (!product) {
+        return NextResponse.json({ success: false, data: null }, { status: 404 });
       }
+      if (!product.slug) product.slug = product._id;
+      return NextResponse.json({ success: true, data: product }, { headers });
     }
+
+    const products: any[] = await ProductItem.find().sort({ order: 1, createdAt: -1 }).lean();
+    const mapped = products.map((p: any) => ({
+      ...p,
+      slug: p.slug || p._id,
+    }));
+    return NextResponse.json({ success: true, data: mapped }, { headers });
   } catch (err: any) {
-    console.warn("MongoDB GET products notice:", err.message);
+    return NextResponse.json({ success: false, message: err.message || "Failed to fetch products" }, { status: 500 });
   }
-
-  // Fallback to local dataStore
-  const store = getDataStore();
-  const products = (store.products || []).map((p: any) => ({
-    ...p,
-    slug: p.slug || p._id
-  }));
-  const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id");
-  if (id) {
-    const match = products.find(
-      (p) => p._id === id || (p.slug && p.slug.toLowerCase() === id.toLowerCase())
-    );
-    return NextResponse.json({ success: !!match, data: match || null }, { headers: PUBLIC_CACHE });
-  }
-
-  return NextResponse.json({ success: true, data: products }, { headers: PUBLIC_CACHE });
 }
 
 export async function POST(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
-    const body = await req.json();
-    const store = getDataStore();
-
-    // Sanitize and validate slug using slugify
-    let rawSlug = createSlug(body.slug || "");
-    if (!rawSlug && body.title) {
-      rawSlug = createSlug(body.title);
-    }
-    if (!rawSlug) {
-      rawSlug = "prod-" + Date.now();
-    }
-
-    // Check duplicate slug in store: check both p.slug and p._id
-    const isSlugDuplicateInStore = (store.products || []).some(
-      (p) => (p.slug && p.slug.toLowerCase() === rawSlug.toLowerCase()) || (p._id && p._id.toLowerCase() === rawSlug.toLowerCase())
-    );
-
-    let isSlugDuplicateInDb = false;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const db = await connectDB();
-    if (db) {
-      try {
-        const existing = await ProductItem.findOne({
-          $or: [{ slug: rawSlug.toLowerCase() }, { _id: rawSlug }]
-        });
-        if (existing) isSlugDuplicateInDb = true;
-      } catch (dbErr: any) {
-        console.warn("MongoDB check slug error:", dbErr.message);
-      }
-    }
+    if (!db) return dbUnavailableResponse();
 
-    if (isSlugDuplicateInStore || isSlugDuplicateInDb) {
+    const body = await req.json();
+    let rawSlug = createSlug(body.slug || "") || (body.title ? createSlug(body.title) : "") || `prod-${Date.now()}`;
+
+    const existing = await ProductItem.findOne({
+      $or: [{ slug: rawSlug.toLowerCase() }, { _id: rawSlug }],
+    }).lean();
+    if (existing) {
       return NextResponse.json(
         { success: false, message: `The slug "${rawSlug}" is already in use by another product. Please choose a unique slug.` },
         { status: 400 }
       );
     }
 
+    const count = await ProductItem.countDocuments();
     const statusVal: "active" | "draft" = body.status === "draft" ? "draft" : "active";
-    const mediaTypeVal: "image" | "video" = (body.mediaType === "video" || body.video) ? "video" : "image";
+    const mediaTypeVal: "image" | "video" = body.mediaType === "video" || body.video ? "video" : "image";
 
-    const newProduct = {
+    const created = await ProductItem.create({
       _id: "prod-" + Date.now(),
       title: body.title || "New Product",
       slug: rawSlug,
@@ -136,10 +76,14 @@ export async function POST(req: Request) {
       description: body.description || "",
       features: Array.isArray(body.features)
         ? body.features
-        : (body.features ? body.features.split("\n").map((f: string) => f.trim()).filter(Boolean) : []),
+        : body.features
+        ? body.features.split("\n").map((f: string) => f.trim()).filter(Boolean)
+        : [],
       techStack: Array.isArray(body.techStack)
         ? body.techStack
-        : (body.techStack ? body.techStack.split(",").map((t: string) => t.trim()).filter(Boolean) : []),
+        : body.techStack
+        ? body.techStack.split(",").map((t: string) => t.trim()).filter(Boolean)
+        : [],
       pricingPlans: Array.isArray(body.pricingPlans)
         ? body.pricingPlans.map((plan: any) => ({
             name: plan.name || "Standard Plan",
@@ -150,10 +94,10 @@ export async function POST(req: Request) {
             description: plan.description || "",
             features: Array.isArray(plan.features)
               ? plan.features
-              : (typeof plan.features === "string"
-                  ? plan.features.split("\n").map((f: string) => f.trim()).filter(Boolean)
-                  : []),
-            isPopular: Boolean(plan.isPopular)
+              : typeof plan.features === "string"
+              ? plan.features.split("\n").map((f: string) => f.trim()).filter(Boolean)
+              : [],
+            isPopular: Boolean(plan.isPopular),
           }))
         : [],
       reviews: Array.isArray(body.reviews)
@@ -164,76 +108,46 @@ export async function POST(req: Request) {
             location: r.location || "",
             rating: Number(r.rating) || 5,
             comment: r.comment || "",
-            tag: r.tag || ""
+            tag: r.tag || "",
           }))
         : [],
       liveUrl: body.liveUrl || "",
       whatsappNumber: body.whatsappNumber || "+8801973590937",
       popularBadge: Boolean(body.popularBadge),
       featuredBadge: Boolean(body.featuredBadge),
-      order: Number(body.order) || (store.products?.length || 0) + 1,
+      order: Number(body.order) || count + 1,
       status: statusVal,
       createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+      updatedAt: new Date().toISOString(),
+    });
 
-    if (!store.products) store.products = [];
-    store.products.unshift(newProduct);
-    saveDatastore(store);
-
-    let finalDoc = newProduct;
-    if (db) {
-      try {
-        const created = await ProductItem.create(newProduct);
-        if (created) finalDoc = created.toObject ? created.toObject() : created;
-      } catch (dbErr: any) {
-        console.error("MongoDB ProductItem create error:", dbErr.message);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: finalDoc });
+    return NextResponse.json({ success: true, data: created.toObject ? created.toObject() : created });
   } catch (err: any) {
-    console.error("Products POST error:", err);
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to create product" }, { status: 500 });
   }
 }
 
 export async function PUT(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     const { _id, ...updates } = body;
     if (!_id) return NextResponse.json({ success: false, message: "ID is required" }, { status: 400 });
 
-    const store = getDataStore();
-
-    // Check slug uniqueness if slug is being updated
     if (updates.slug !== undefined) {
       const cleanSlug = createSlug(updates.slug);
       if (!cleanSlug) {
         return NextResponse.json({ success: false, message: "Product slug cannot be empty." }, { status: 400 });
       }
-
-      const isDuplicateStore = (store.products || []).some(
-        (p) => p._id !== _id && ((p.slug && p.slug.toLowerCase() === cleanSlug) || (p._id && p._id.toLowerCase() === cleanSlug))
-      );
-
-      let isDuplicateDb = false;
-      const db = await connectDB();
-      if (db) {
-        try {
-          const existing = await ProductItem.findOne({
-            $or: [{ slug: cleanSlug }, { _id: cleanSlug }],
-            _id: { $ne: _id }
-          });
-          if (existing) isDuplicateDb = true;
-        } catch (dbErr: any) {
-          console.warn("MongoDB check duplicate slug on PUT notice:", dbErr.message);
-        }
-      }
-
-      if (isDuplicateStore || isDuplicateDb) {
+      const existing = await ProductItem.findOne({
+        $or: [{ slug: cleanSlug }, { _id: cleanSlug }],
+        _id: { $ne: _id },
+      }).lean();
+      if (existing) {
         return NextResponse.json(
           { success: false, message: `The slug "${cleanSlug}" is already in use by another product. Please choose a unique slug.` },
           { status: 400 }
@@ -258,10 +172,10 @@ export async function PUT(req: Request) {
         discountPrice: Number(plan.discountPrice) || 0,
         features: Array.isArray(plan.features)
           ? plan.features
-          : (typeof plan.features === "string"
-              ? plan.features.split("\n").map((f: string) => f.trim()).filter(Boolean)
-              : []),
-        isPopular: Boolean(plan.isPopular)
+          : typeof plan.features === "string"
+          ? plan.features.split("\n").map((f: string) => f.trim()).filter(Boolean)
+          : [],
+        isPopular: Boolean(plan.isPopular),
       }));
     }
     if (updates.reviews && Array.isArray(updates.reviews)) {
@@ -272,78 +186,46 @@ export async function PUT(req: Request) {
         location: r.location || "",
         rating: Number(r.rating) || 5,
         comment: r.comment || "",
-        tag: r.tag || ""
+        tag: r.tag || "",
       }));
     }
 
     updates.updatedAt = new Date().toISOString();
-
-    const idx = store.products?.findIndex((p) => p._id === _id);
-    if (idx !== undefined && idx !== -1) {
-      store.products[idx] = { ...store.products[idx], ...updates };
-      saveDatastore(store);
-    }
-
-    let updatedDoc = { _id, ...updates };
-    const db = await connectDB();
-    if (db) {
-      try {
-        const res = await ProductItem.findByIdAndUpdate(_id, updates, { new: true, upsert: true });
-        if (res) updatedDoc = res.toObject ? res.toObject() : res;
-      } catch (dbErr: any) {
-        console.error("MongoDB ProductItem update error:", dbErr.message);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: updatedDoc });
+    const res = await ProductItem.findByIdAndUpdate(_id, updates, { returnDocument: "after", upsert: true }).lean();
+    return NextResponse.json({ success: true, data: res });
   } catch (err: any) {
-    console.error("Products PUT error:", err);
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to update product" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "ID is required" }, { status: 400 });
 
-    const store = getDataStore();
-    const existing = store.products?.find((p) => p._id === id);
-    if (existing) {
-      if (existing.thumbnail) await deleteFromCloudinary(existing.thumbnail);
-      if (Array.isArray(existing.images)) {
-        for (const img of existing.images) {
-          if (img && img !== existing.thumbnail) await deleteFromCloudinary(img);
+    const dbDoc = await ProductItem.findById(id).lean() as any;
+    if (dbDoc) {
+      if (dbDoc.thumbnail) await deleteFromCloudinary(dbDoc.thumbnail);
+      if (Array.isArray(dbDoc.images)) {
+        for (const img of dbDoc.images) {
+          if (img && img !== dbDoc.thumbnail) await deleteFromCloudinary(img);
         }
       }
-      if (existing.video && !existing.video.includes("youtube.com") && !existing.video.includes("youtu.be")) {
-        await deleteFromCloudinary(existing.video);
+      if (dbDoc.video && !dbDoc.video.includes("youtube.com") && !dbDoc.video.includes("youtu.be")) {
+        await deleteFromCloudinary(dbDoc.video);
       }
-      if (existing.videoThumbnail) await deleteFromCloudinary(existing.videoThumbnail);
-    }
-
-    store.products = (store.products || []).filter((p) => p._id !== id);
-    saveDatastore(store);
-
-    const db = await connectDB();
-    if (db) {
-      try {
-        const dbDoc = await ProductItem.findById(id);
-        if (dbDoc) {
-          if (dbDoc.thumbnail && dbDoc.thumbnail !== existing?.thumbnail) await deleteFromCloudinary(dbDoc.thumbnail);
-          await ProductItem.findByIdAndDelete(id);
-        }
-      } catch (dbErr: any) {
-        console.error("MongoDB ProductItem delete error:", dbErr.message);
-      }
+      if (dbDoc.videoThumbnail) await deleteFromCloudinary(dbDoc.videoThumbnail);
+      await ProductItem.findByIdAndDelete(id);
     }
 
     return NextResponse.json({ success: true, message: "Product deleted successfully" });
   } catch (err: any) {
-    console.error("Products DELETE error:", err);
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to delete product" }, { status: 500 });
   }
 }

@@ -8,7 +8,7 @@ export interface ParsedRevisionRef {
 }
 
 /**
- * Extracts document identifier consistently across MongoDB and local dataStore records.
+ * Extracts document identifier consistently across MongoDB quotation/bill records.
  */
 export function getDocId(doc: any): string {
   if (!doc) return "";

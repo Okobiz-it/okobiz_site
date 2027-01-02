@@ -1,5 +1,4 @@
 import nodemailer from "nodemailer";
-import { getDataStore } from "./dataStore";
 
 function escapeHtml(value?: string | number | null): string {
   return String(value ?? "")
@@ -31,17 +30,13 @@ interface SendEmailParams {
 }
 
 export async function sendEmail({ to, subject, html, text, replyTo }: SendEmailParams) {
-  const store = getDataStore();
-  const settings = (store.settings as any)?.email;
-
-  // Prefer environment variables, fall back to stored settings
-  const host = process.env.SMTP_HOST || settings?.smtpHost;
-  const port = Number(process.env.SMTP_PORT || settings?.smtpPort || 587);
-  const secure = process.env.SMTP_SECURE === "true" || settings?.smtpSecure || port === 465;
-  const user = process.env.SMTP_USER || settings?.smtpUser;
-  const pass = process.env.SMTP_PASS || settings?.smtpPass;
-  const from = process.env.SMTP_FROM || settings?.fromEmail || `"okobiz" <${user || "info@okobiz.com"}>`;
-  const recipient = to || settings?.notificationEmail || user;
+  const host = process.env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT || 587);
+  const secure = process.env.SMTP_SECURE === "true" || port === 465;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const from = process.env.SMTP_FROM || `"okobiz" <${user || "info@okobiz.com"}>`;
+  const recipient = to || process.env.NOTIFICATION_EMAIL || user;
 
   if (!recipient) {
     throw new Error("No recipient email specified and no notificationEmail configured.");
@@ -90,15 +85,12 @@ export async function sendCandidateEmail({
   subject: string;
   messageHtml: string;
 }) {
-  const store = getDataStore();
-  const settings = (store.settings as any)?.email;
-
-  const host = process.env.SMTP_HOST || settings?.smtpHost;
-  const port = Number(process.env.SMTP_PORT || settings?.smtpPort || 587);
-  const secure = process.env.SMTP_SECURE === "true" || settings?.smtpSecure || port === 465;
-  const user = process.env.SMTP_USER || settings?.smtpUser;
-  const pass = process.env.SMTP_PASS || settings?.smtpPass;
-  const from = process.env.SMTP_FROM || settings?.fromEmail || `"okobiz Careers" <${user || "careers@okobiz.com"}>`;
+  const host = process.env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT || 587);
+  const secure = process.env.SMTP_SECURE === "true" || port === 465;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const from = process.env.SMTP_FROM || `"okobiz Careers" <${user || "careers@okobiz.com"}>`;
 
   if (!host || !user || !pass) {
     console.info(`[SIMULATED CANDIDATE EMAIL] To: ${to} | Subject: ${subject}`);

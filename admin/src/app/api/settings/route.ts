@@ -2,8 +2,7 @@ import { requireAdmin } from "@/lib/server/auth";
 import { getPublicCmsCacheHeaders } from "@/lib/server/cache-headers";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
-import { connectDB } from "@/lib/server/mongodb";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import SiteSetting from "@/models/SiteSetting";
 
 function stripSensitiveSettings(settings: any) {
@@ -56,29 +55,23 @@ export async function GET(req: Request) {
   const headers = getPublicCmsCacheHeaders(req, 120, 600);
   try {
     const db = await connectDB();
-    if (db) {
-      const setting = await SiteSetting.findOne().lean();
-      if (setting) {
-        return NextResponse.json(
-          { success: true, data: stripSensitiveSettings(setting) },
-          { headers }
-        );
-      }
-    }
+    if (!db) return dbUnavailableResponse();
+    const setting = await SiteSetting.findOne().lean();
+    return NextResponse.json(
+      { success: true, data: stripSensitiveSettings(setting || {}) },
+      { headers }
+    );
   } catch (err: any) {
-    console.warn("MongoDB GET settings error:", err.message);
+    return NextResponse.json({ success: false, message: err.message || "Failed to fetch settings" }, { status: 500 });
   }
-  const store = getDataStore();
-  return NextResponse.json(
-    { success: true, data: stripSensitiveSettings(store.settings) },
-    { headers }
-  );
 }
 
 export async function PUT(req: Request) {
   try {
     const auth = await requireAdmin();
     if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
 
     const body = await req.json();
     const safeUpdate = pickAllowedSettings(body || {});
@@ -89,27 +82,14 @@ export async function PUT(req: Request) {
       );
     }
 
-    const store = getDataStore();
-    store.settings = { ...store.settings, ...safeUpdate };
-    saveDatastore(store);
+    const updated = await SiteSetting.findOneAndUpdate(
+      {},
+      { $set: safeUpdate },
+      { returnDocument: "after", upsert: true }
+    ).lean();
 
-    let finalSettings = store.settings;
-    const db = await connectDB();
-    if (db) {
-      try {
-        const updated = await SiteSetting.findOneAndUpdate(
-          {},
-          { $set: safeUpdate },
-          { new: true, upsert: true }
-        ).lean();
-        if (updated) finalSettings = updated as any;
-      } catch (dbErr: any) {
-        console.error("MongoDB SiteSetting update error:", dbErr.message);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: stripSensitiveSettings(finalSettings) });
+    return NextResponse.json({ success: true, data: stripSensitiveSettings(updated) });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || "Failed to update settings" }, { status: 500 });
   }
 }

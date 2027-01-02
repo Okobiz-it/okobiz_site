@@ -1,91 +1,38 @@
 ﻿import { requireAdmin } from "@/lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/server/mongodb";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import Quotation from "@/models/Quotation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
-      return NextResponse.json(
-        { success: false, message: "Missing quotation ID" },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: "Missing quotation ID" }, { status: 400 });
     }
+
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
 
     const decodedId = decodeURIComponent(id).trim();
-    let quotation: any = null;
-
-    // Check MongoDB with robust search
-    const db = await connectDB();
-    if (db) {
-      try {
-        quotation = await Quotation.findOne({
-          $or: [
-            { _id: decodedId },
-            { ref_no: decodedId }
-          ]
-        }).lean();
-      } catch (dbErr: any) {
-        console.warn("MongoDB GET quotation by id error:", dbErr.message);
-      }
-    }
-
-    // Fallback to local dataStore
-    if (!quotation) {
-      const store = getDataStore();
-      const list = store.quotations || [];
-      quotation = list.find(
-        (q: any) => String(q._id) === decodedId || String(q.id) === decodedId || q.ref_no === decodedId
-      );
-
-      // Auto-heal: sync back into MongoDB so it will be available in future calls
-      if (quotation && db) {
-        try {
-          await Quotation.findOneAndUpdate(
-            { ref_no: quotation.ref_no },
-            { $set: quotation },
-            { upsert: true, new: true }
-          );
-        } catch (syncErr: any) {
-          console.warn("Auto-sync quotation to MongoDB error:", syncErr.message);
-        }
-      }
-    }
+    const quotation = await Quotation.findOne({
+      $or: [{ _id: decodedId }, { ref_no: decodedId }],
+    }).lean() as any;
 
     if (!quotation) {
-      return NextResponse.json(
-        { success: false, message: "Quotation not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, message: "Quotation not found" }, { status: 404 });
     }
 
-    // Check dynamically whether this document already has a child revision
     let isRevised = Boolean(quotation.is_revised);
     if (!isRevised) {
-      if (db) {
-        try {
-          const hasChild = await Quotation.exists({ parent_id: String(quotation._id) });
-          if (hasChild) isRevised = true;
-        } catch {}
-      } else {
-        const store = getDataStore();
-        const docId = String(quotation._id || quotation.id || "");
-        if (
-          Array.isArray(store.quotations) &&
-          store.quotations.some((q: any) => q?.parent_id && String(q.parent_id) === docId)
-        ) {
-          isRevised = true;
-        }
-      }
+      const hasChild = await Quotation.exists({ parent_id: String(quotation._id) });
+      if (hasChild) isRevised = true;
     }
 
     return NextResponse.json({
@@ -96,7 +43,6 @@ export async function GET(
       },
     });
   } catch (error: any) {
-    console.error("GET /api/quotations/[id] error:", error);
     return NextResponse.json(
       { success: false, message: error.message || "Failed to fetch quotation" },
       { status: 500 }
@@ -109,43 +55,28 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
-      return NextResponse.json(
-        { success: false, message: "Missing quotation ID" },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: "Missing quotation ID" }, { status: 400 });
     }
+
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
 
     const decodedId = decodeURIComponent(id).trim();
     const body = await req.json();
-    const store = getDataStore();
-    if (!store.quotations) store.quotations = [];
 
-    // Locate existing document so revision metadata is preserved during edits
-    const existingLocal = store.quotations.find(
-      (q: any) =>
-        String(q._id) === decodedId || String(q.id) === decodedId || q.ref_no === decodedId
-    );
-    let existingDb: any = null;
-    const db = await connectDB();
-    if (db) {
-      try {
-        existingDb = await Quotation.findOne({
-          $or: [{ _id: decodedId }, { ref_no: decodedId }],
-        }).lean();
-      } catch {}
-    }
-    const existingDoc = existingDb || existingLocal;
+    const existingDoc = await Quotation.findOne({
+      $or: [{ _id: decodedId }, { ref_no: decodedId }],
+    }).lean() as any;
 
     const updateData: any = {
       ref_no: (body.ref_no || "").trim(),
       doc_type: body.doc_type || existingDoc?.doc_type || "QUOTATION",
       parent_id: body.parent_id !== undefined ? body.parent_id : existingDoc?.parent_id ?? null,
-      root_ref_no:
-        body.root_ref_no !== undefined ? body.root_ref_no : existingDoc?.root_ref_no || "",
+      root_ref_no: body.root_ref_no !== undefined ? body.root_ref_no : existingDoc?.root_ref_no || "",
       revision_number:
         body.revision_number !== undefined
           ? Number(body.revision_number)
@@ -194,49 +125,16 @@ export async function PUT(
       updated_at: new Date(),
     };
 
-    let updatedDoc: any = null;
-
-    // Update MongoDB with upsert so it never fails even if document was only in local store
-    if (db) {
-      try {
-        const queryOr: any[] = [{ _id: decodedId }, { ref_no: decodedId }];
-        if (body.id && body.id !== decodedId) {
-          queryOr.push({ _id: body.id });
-        }
-
-        const res = await Quotation.findOneAndUpdate(
-          { $or: queryOr },
-          { $set: updateData },
-          { new: true, upsert: true }
-        ).lean();
-        if (res) updatedDoc = res;
-      } catch (dbErr: any) {
-        console.warn("MongoDB PUT quotation error:", dbErr.message);
-      }
+    const queryOr: any[] = [{ _id: decodedId }, { ref_no: decodedId }];
+    if (body.id && body.id !== decodedId) {
+      queryOr.push({ _id: body.id });
     }
 
-    // Update local dataStore
-    const storeIdx = store.quotations.findIndex(
-      (q: any) =>
-        String(q._id) === decodedId ||
-        String(q.id) === decodedId ||
-        q.ref_no === decodedId ||
-        (body.ref_no && q.ref_no === body.ref_no)
-    );
-    if (storeIdx !== -1) {
-      store.quotations[storeIdx] = {
-        ...store.quotations[storeIdx],
-        ...updateData,
-        _id: store.quotations[storeIdx]._id || decodedId,
-      };
-      if (!updatedDoc) updatedDoc = store.quotations[storeIdx];
-      saveDatastore(store);
-    } else {
-      const fallbackObj = { _id: decodedId, ...updateData };
-      store.quotations.unshift(fallbackObj);
-      saveDatastore(store);
-      if (!updatedDoc) updatedDoc = fallbackObj;
-    }
+    const updatedDoc = await Quotation.findOneAndUpdate(
+      { $or: queryOr },
+      { $set: updateData },
+      { returnDocument: "after", upsert: true }
+    ).lean();
 
     return NextResponse.json({
       success: true,
@@ -244,7 +142,6 @@ export async function PUT(
       message: "Quotation updated successfully",
     });
   } catch (error: any) {
-    console.error("PUT /api/quotations/[id] error:", error);
     return NextResponse.json(
       { success: false, message: error.message || "Failed to update quotation" },
       { status: 500 }
@@ -257,67 +154,33 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
-      return NextResponse.json(
-        { success: false, message: "Missing quotation ID" },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: "Missing quotation ID" }, { status: 400 });
     }
+
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
 
     const decodedId = decodeURIComponent(id).trim();
     const body = await req.json();
-    const store = getDataStore();
-    if (!store.quotations) store.quotations = [];
+    const patchData: any = { ...body, updated_at: new Date() };
+    delete patchData._id;
 
-    const patchData: any = {
-      ...body,
-      updated_at: new Date(),
-    };
+    const queryOr: any[] = [{ _id: decodedId }, { ref_no: decodedId }];
+    if (body.ref_no) queryOr.push({ ref_no: body.ref_no });
+    if (body.id) queryOr.push({ _id: body.id });
 
-    let updatedDoc: any = null;
+    const updatedDoc = await Quotation.findOneAndUpdate(
+      { $or: queryOr },
+      { $set: patchData },
+      { returnDocument: "after" }
+    ).lean();
 
-    // Update MongoDB
-    const db = await connectDB();
-    if (db) {
-      try {
-        const queryOr: any[] = [{ _id: decodedId }, { ref_no: decodedId }];
-        if (body.ref_no) queryOr.push({ ref_no: body.ref_no });
-        if (body.id) queryOr.push({ _id: body.id });
-
-        const res = await Quotation.findOneAndUpdate(
-          { $or: queryOr },
-          { $set: patchData },
-          { new: true, upsert: true }
-        ).lean();
-        if (res) updatedDoc = res;
-      } catch (dbErr: any) {
-        console.warn("MongoDB PATCH quotation error:", dbErr.message);
-      }
-    }
-
-    // Update local dataStore
-    const storeIdx = store.quotations.findIndex(
-      (q: any) =>
-        String(q._id) === decodedId ||
-        String(q.id) === decodedId ||
-        q.ref_no === decodedId ||
-        (body.ref_no && q.ref_no === body.ref_no)
-    );
-    if (storeIdx !== -1) {
-      store.quotations[storeIdx] = {
-        ...store.quotations[storeIdx],
-        ...patchData,
-      };
-      if (!updatedDoc) updatedDoc = store.quotations[storeIdx];
-      saveDatastore(store);
-    } else {
-      const fallbackObj = { _id: decodedId, ...patchData };
-      store.quotations.unshift(fallbackObj);
-      saveDatastore(store);
-      if (!updatedDoc) updatedDoc = fallbackObj;
+    if (!updatedDoc) {
+      return NextResponse.json({ success: false, message: "Quotation not found" }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -326,7 +189,6 @@ export async function PATCH(
       message: "Quotation updated successfully",
     });
   } catch (error: any) {
-    console.error("PATCH /api/quotations/[id] error:", error);
     return NextResponse.json(
       { success: false, message: error.message || "Failed to update quotation" },
       { status: 500 }
@@ -335,95 +197,41 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { id } = await params;
     if (!id) {
-      return NextResponse.json(
-        { success: false, message: "Missing quotation ID" },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: "Missing quotation ID" }, { status: 400 });
     }
+
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
 
     const decodedId = decodeURIComponent(id).trim();
-    const store = getDataStore();
-    if (!store.quotations) store.quotations = [];
+    const deletedDoc = await Quotation.findOneAndDelete({
+      $or: [{ _id: decodedId }, { ref_no: decodedId }],
+    }).lean() as any;
 
-    let deletedDoc: any = store.quotations.find(
-      (q: any) =>
-        String(q._id) === decodedId ||
-        String(q.id) === decodedId ||
-        q.ref_no === decodedId
-    );
-
-    // Remove from MongoDB
-    const db = await connectDB();
-    if (db) {
-      try {
-        const removed = await Quotation.findOneAndDelete({
-          $or: [{ _id: decodedId }, { ref_no: decodedId }],
-        }).lean();
-        if (removed) deletedDoc = removed;
-      } catch (dbErr: any) {
-        console.warn("MongoDB DELETE quotation error:", dbErr.message);
-      }
-    }
-
-    // Remove from local dataStore
-    store.quotations = store.quotations.filter(
-      (q: any) =>
-        String(q._id) !== decodedId &&
-        String(q.id) !== decodedId &&
-        q.ref_no !== decodedId
-    );
-
-    // If this was a revision whose parent has no other remaining children, unlock the parent
     const parentId = deletedDoc?.parent_id ? String(deletedDoc.parent_id) : null;
     if (parentId) {
-      const hasSibling = store.quotations.some(
-        (q: any) => q?.parent_id && String(q.parent_id) === parentId
-      );
-      let dbSiblingExists = false;
-      if (db) {
-        try {
-          dbSiblingExists = Boolean(await Quotation.exists({ parent_id: parentId }));
-        } catch {}
-      }
-
-      if (!hasSibling && !dbSiblingExists) {
-        const pIdx = store.quotations.findIndex(
-          (q: any) => String(q._id) === parentId || String(q.id) === parentId
+      const dbSiblingExists = Boolean(await Quotation.exists({ parent_id: parentId }));
+      if (!dbSiblingExists) {
+        await Quotation.findOneAndUpdate(
+          { $or: [{ _id: parentId }, { ref_no: parentId }] },
+          { $set: { is_revised: false, revised_to_id: null } }
         );
-        if (pIdx !== -1) {
-          store.quotations[pIdx] = {
-            ...store.quotations[pIdx],
-            is_revised: false,
-            revised_to_id: null,
-          };
-        }
-        if (db) {
-          try {
-            await Quotation.findOneAndUpdate(
-              { $or: [{ _id: parentId }, { ref_no: parentId }] },
-              { $set: { is_revised: false, revised_to_id: null } }
-            );
-          } catch {}
-        }
       }
     }
-
-    saveDatastore(store);
 
     return NextResponse.json({
       success: true,
       message: "Quotation deleted successfully",
     });
   } catch (error: any) {
-    console.error("DELETE /api/quotations/[id] error:", error);
     return NextResponse.json(
       { success: false, message: error.message || "Failed to delete quotation" },
       { status: 500 }

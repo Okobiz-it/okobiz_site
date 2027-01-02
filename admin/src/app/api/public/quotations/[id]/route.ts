@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/server/mongodb";
-import { getDataStore } from "@/lib/server/dataStore";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import Quotation from "@/models/Quotation";
 
 export const dynamic = "force-dynamic";
@@ -59,30 +58,13 @@ export async function GET(
       );
     }
 
-    const decodedId = decodeURIComponent(id).trim();
-    let quotation: any = null;
-
     const db = await connectDB();
-    if (db) {
-      try {
-        quotation = await Quotation.findOne({
-          $or: [{ _id: decodedId }, { ref_no: decodedId }],
-        }).lean();
-      } catch (dbErr: any) {
-        console.warn("MongoDB public GET quotation error:", dbErr.message);
-      }
-    }
+    if (!db) return dbUnavailableResponse();
 
-    if (!quotation) {
-      const store = getDataStore();
-      const list = store.quotations || [];
-      quotation = list.find(
-        (q: any) =>
-          String(q._id) === decodedId ||
-          String(q.id) === decodedId ||
-          q.ref_no === decodedId
-      );
-    }
+    const decodedId = decodeURIComponent(id).trim();
+    const quotation = await Quotation.findOne({
+      $or: [{ _id: decodedId }, { ref_no: decodedId }],
+    }).lean();
 
     if (!quotation) {
       return NextResponse.json(
@@ -96,7 +78,6 @@ export async function GET(
       data: projectPublicQuotation(quotation),
     });
   } catch (error: any) {
-    console.error("GET /api/public/quotations/[id] error:", error);
     return NextResponse.json(
       { success: false, message: "Failed to fetch quotation" },
       { status: 500 }

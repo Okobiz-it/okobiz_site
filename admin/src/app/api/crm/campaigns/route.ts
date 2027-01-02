@@ -1,39 +1,36 @@
 ﻿import { requireAdmin } from "@/lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/server/mongodb";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import { CrmCampaignModel } from "@/models/CrmRecord";
-import { getCrmStore, saveCrmStore } from "@/lib/server/crm-store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
-    const store = getCrmStore();
-    let campaigns: any[] = [];
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const db = await connectDB();
-    if (db) {
-      try {
-        campaigns = await CrmCampaignModel.find({}).sort({ created_at: -1 }).lean();
-      } catch {}
-    }
-    if (campaigns.length === 0) campaigns = store.campaigns || [];
+    if (!db) return dbUnavailableResponse();
+
+    const campaigns = await CrmCampaignModel.find({}).sort({ created_at: -1 }).lean();
     return NextResponse.json({ success: true, data: campaigns });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to fetch campaigns" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     if (!body.name?.trim()) {
       return NextResponse.json({ success: false, message: "Campaign name required" }, { status: 400 });
     }
-    const store = getCrmStore();
+
     const newCampaign = {
       ...body,
       _id: `cmp-${Date.now()}`,
@@ -43,63 +40,60 @@ export async function POST(req: NextRequest) {
       budget: Number(body.budget || 0),
       created_at: new Date().toISOString(),
     };
-    const db = await connectDB();
-    if (db) {
-      try {
-        await CrmCampaignModel.create(newCampaign);
-      } catch {}
-    }
-    store.campaigns.unshift(newCampaign);
-    saveCrmStore(store);
-    return NextResponse.json({ success: true, data: newCampaign, message: "Campaign launched" });
+    const created = await CrmCampaignModel.create(newCampaign);
+    return NextResponse.json({
+      success: true,
+      data: created.toObject ? created.toObject() : created,
+      message: "Campaign launched",
+    });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to create campaign" }, { status: 500 });
   }
 }
 
 export async function PUT(req: NextRequest) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const body = await req.json();
     const id = String(body._id || body.id || "");
-    const store = getCrmStore();
+    if (!id) {
+      return NextResponse.json({ success: false, message: "Campaign ID required" }, { status: 400 });
+    }
+
     const updateData = { ...body };
     delete updateData._id;
-    const db = await connectDB();
-    if (db && id) {
-      try {
-        await CrmCampaignModel.findOneAndUpdate({ _id: id }, { $set: updateData });
-      } catch {}
-    }
-    const idx = store.campaigns.findIndex((c) => String(c._id) === id);
-    if (idx !== -1) {
-      store.campaigns[idx] = { ...store.campaigns[idx], ...updateData };
-      saveCrmStore(store);
-    }
-    return NextResponse.json({ success: true, data: store.campaigns[idx], message: "Campaign updated" });
+    const updated = await CrmCampaignModel.findOneAndUpdate(
+      { _id: id },
+      { $set: updateData },
+      { returnDocument: "after" }
+    ).lean();
+
+    return NextResponse.json({ success: true, data: updated, message: "Campaign updated" });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to update campaign" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id") || "";
-    const store = getCrmStore();
-    const db = await connectDB();
-    if (db && id) {
-      try {
-        await CrmCampaignModel.findOneAndDelete({ _id: id });
-      } catch {}
+    if (!id) {
+      return NextResponse.json({ success: false, message: "Campaign ID required" }, { status: 400 });
     }
-    store.campaigns = store.campaigns.filter((c) => String(c._id) !== id);
-    saveCrmStore(store);
+
+    await CrmCampaignModel.findOneAndDelete({ _id: id });
     return NextResponse.json({ success: true, message: "Campaign deleted" });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: error.message || "Failed to delete campaign" }, { status: 500 });
   }
 }

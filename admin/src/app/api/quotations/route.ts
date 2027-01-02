@@ -1,7 +1,6 @@
 ﻿import { requireAdmin } from "@/lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/server/mongodb";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
+import { connectDB, dbUnavailableResponse } from "@/lib/server/mongodb";
 import Quotation from "@/models/Quotation";
 import {
   computeSupersededIds,
@@ -23,7 +22,6 @@ function generateNextRefNoFromDocs(docs: any[], docType: string = "QUOTATION"): 
     docType === "BILL" ? q?.doc_type === "BILL" : q?.doc_type !== "BILL"
   );
 
-  // Exclude revisions (-R1, -R2, ...) when counting unique base quotations/bills
   const baseDocsCount = sameTypeDocs.filter((q) => {
     if (q?.parent_id) return false;
     const { revNumber } = parseRevisionRef(q?.ref_no || "");
@@ -48,54 +46,28 @@ function generateNextRefNoFromDocs(docs: any[], docType: string = "QUOTATION"): 
   }
 }
 
-function sortByCreatedDesc(list: any[]): any[] {
-  return [...list].sort(
-    (a, b) => new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime()
-  );
-}
-
 export async function GET(req: NextRequest) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
+
     const { searchParams } = new URL(req.url);
     const search = (searchParams.get("search") || "").toLowerCase().trim();
     const status = searchParams.get("status") || "";
     const docType = (searchParams.get("doc_type") || "").toUpperCase();
 
-    const store = getDataStore();
-    if (!Array.isArray(store.quotations)) store.quotations = [];
-
-    let allDocsInSystem: any[] = [];
-
-    const db = await connectDB();
-    if (db) {
-      try {
-        allDocsInSystem = await Quotation.find({}).sort({ created_at: -1 }).lean();
-
-        if (allDocsInSystem.length > 0) {
-          store.quotations = allDocsInSystem;
-          saveDatastore(store);
-        }
-      } catch (dbErr: any) {
-        console.warn("MongoDB GET quotations error:", dbErr.message);
-      }
-    }
-
-    // Fallback to dataStore if DB returned empty or connection failed
-    if (allDocsInSystem.length === 0 && Array.isArray(store.quotations)) {
-      allDocsInSystem = sortByCreatedDesc(store.quotations);
-    }
+    const allDocsInSystem = await Quotation.find({}).sort({ created_at: -1 }).lean();
 
     const allTypeDocs = allDocsInSystem.filter((q: any) => {
       if (!docType) return true;
       return docType === "BILL" ? q.doc_type === "BILL" : q.doc_type !== "BILL";
     });
 
-    // Compute superseded status across the full doc_type dataset before search/status filtering
     const supersededIds = computeSupersededIds(allTypeDocs);
 
-    const enrichedDocs = allTypeDocs.map((doc) => ({
+    const enrichedDocs = allTypeDocs.map((doc: any) => ({
       ...doc,
       is_revised: Boolean(doc.is_revised) || supersededIds.has(getDocId(doc)),
     }));
@@ -106,17 +78,13 @@ export async function GET(req: NextRequest) {
       return matchStatus && matchSearch;
     });
 
-    const nextRefNo = generateNextRefNoFromDocs(allDocsInSystem, "QUOTATION");
-    const nextBillRefNo = generateNextRefNoFromDocs(allDocsInSystem, "BILL");
-
     return NextResponse.json({
       success: true,
       data: filteredList,
-      nextRefNo,
-      nextBillRefNo,
+      nextRefNo: generateNextRefNoFromDocs(allDocsInSystem, "QUOTATION"),
+      nextBillRefNo: generateNextRefNoFromDocs(allDocsInSystem, "BILL"),
     });
   } catch (error: any) {
-    console.error("GET /api/quotations error:", error);
     return NextResponse.json(
       { success: false, message: error.message || "Failed to fetch quotations" },
       { status: 500 }
@@ -126,47 +94,33 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
-    const body = await req.json();
-    const store = getDataStore();
-    if (!store.quotations) store.quotations = [];
-
-    const doc_type = body.doc_type || "QUOTATION";
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const db = await connectDB();
+    if (!db) return dbUnavailableResponse();
 
-    // Load current docs to validate uniqueness and parent revision state
-    let existingDocs: any[] = store.quotations;
-    if (db) {
-      try {
-        existingDocs = await Quotation.find({}).lean();
-      } catch (dbErr: any) {
-        console.warn("MongoDB read during POST quotation:", dbErr.message);
-      }
-    }
+    const body = await req.json();
+    const doc_type = body.doc_type || "QUOTATION";
+    const existingDocs = await Quotation.find({}).lean();
 
     let ref_no = (body.ref_no || "").trim();
     if (!ref_no) {
       ref_no = generateNextRefNoFromDocs(existingDocs, doc_type);
     }
 
-    // Prevent overwriting an existing record on duplicate ref_no
     const duplicateRef = existingDocs.find(
       (q: any) => String(q?.ref_no || "").trim().toLowerCase() === ref_no.toLowerCase()
     );
     if (duplicateRef) {
       return NextResponse.json(
-        {
-          success: false,
-          message: `A document with Reference No. "${ref_no}" already exists.`,
-        },
+        { success: false, message: `A document with Reference No. "${ref_no}" already exists.` },
         { status: 409 }
       );
     }
 
     const parentId = body.parent_id ? String(body.parent_id).trim() : null;
     if (parentId) {
-      const parentDoc = existingDocs.find(
+      const parentDoc: any = existingDocs.find(
         (q: any) => getDocId(q) === parentId || q.ref_no === parentId
       );
       const alreadyHasChild = existingDocs.some(
@@ -195,8 +149,7 @@ export async function POST(req: NextRequest) {
       doc_type,
       parent_id: parentId,
       root_ref_no: (body.root_ref_no || baseRef || ref_no).trim(),
-      revision_number:
-        body.revision_number !== undefined ? Number(body.revision_number) : revNumber,
+      revision_number: body.revision_number !== undefined ? Number(body.revision_number) : revNumber,
       is_revised: false,
       revised_to_id: null,
       quote_date: body.quote_date ? new Date(body.quote_date) : new Date(),
@@ -245,55 +198,26 @@ export async function POST(req: NextRequest) {
       updated_at: new Date(),
     };
 
-    // Save to local store and lock parent if revising
-    store.quotations.unshift(newQuotation);
+    const created = await Quotation.create(newQuotation);
+
     if (parentId) {
-      const parentIdx = store.quotations.findIndex(
-        (q: any) => getDocId(q) === parentId || q.ref_no === parentId
+      await Quotation.findOneAndUpdate(
+        { $or: [{ _id: parentId }, { ref_no: parentId }] },
+        { $set: { is_revised: true, revised_to_id: newQuotation._id, updated_at: new Date() } }
       );
-      if (parentIdx !== -1) {
-        store.quotations[parentIdx] = {
-          ...store.quotations[parentIdx],
-          is_revised: true,
-          revised_to_id: newQuotation._id,
-          updated_at: new Date(),
-        };
-      }
-    }
-    saveDatastore(store);
-
-    let createdDoc: any = newQuotation;
-
-    // Save to MongoDB and mark parent revised
-    if (db) {
-      try {
-        const created = await Quotation.create(newQuotation);
-        if (created) {
-          createdDoc = created.toObject ? created.toObject() : created;
-        }
-        if (parentId) {
-          await Quotation.findOneAndUpdate(
-            { $or: [{ _id: parentId }, { ref_no: parentId }] },
-            {
-              $set: {
-                is_revised: true,
-                revised_to_id: newQuotation._id,
-                updated_at: new Date(),
-              },
-            }
-          );
-        }
-      } catch (dbErr: any) {
-        console.warn("MongoDB Quotation create error:", dbErr.message);
-      }
     }
 
-    return NextResponse.json({
-      success: true,
-      data: createdDoc,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: created.toObject ? created.toObject() : created,
+        message: parentId
+          ? `Revision ${ref_no} created successfully`
+          : `${doc_type === "BILL" ? "Bill" : "Quotation"} created successfully`,
+      },
+      { status: 201 }
+    );
   } catch (error: any) {
-    console.error("POST /api/quotations error:", error);
     return NextResponse.json(
       { success: false, message: error.message || "Failed to create quotation" },
       { status: 500 }

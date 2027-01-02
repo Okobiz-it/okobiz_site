@@ -2,7 +2,6 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import { connectDB } from "@/lib/server/mongodb";
 import MediaAsset from "@/models/MediaAsset";
 import { uploadToCloudinary, deleteFromCloudinary } from "@/lib/server/cloudinary";
@@ -131,21 +130,14 @@ export async function POST(req: Request) {
       createdAt: new Date().toISOString()
     };
 
-    // Store in dataStore
-    const store = getDataStore();
-    if (!store.media) store.media = [];
-    store.media.unshift(mediaRecord);
-    saveDatastore(store);
-
     // Store in MongoDB Atlas
     try {
       const db = await connectDB();
       if (db) {
         await MediaAsset.create({
           ...mediaRecord,
-          createdAt: new Date()
+          createdAt: new Date(),
         });
-        console.log("Uploaded compressed asset recorded in MongoDB Atlas:", publicUrl);
       }
     } catch (dbErr: any) {
       console.warn("Notice: Failed to record media asset in MongoDB Atlas:", dbErr.message);
