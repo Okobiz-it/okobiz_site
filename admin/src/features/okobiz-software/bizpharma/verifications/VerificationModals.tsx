@@ -5,7 +5,7 @@ import { X, Copy, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import KycDocBlock from "@/components/biz-shared/KycDocBlock";
+import KycDocBlock from "@/components/platform-shared/KycDocBlock";
 import { type PharmacyVerification, generateRandomPassword } from "./types";
 
 interface VerificationModalsProps {
