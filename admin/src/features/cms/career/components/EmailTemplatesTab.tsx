@@ -14,6 +14,7 @@ import {
   X
 } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
+import { sanitizeHtml } from "@/lib/utils/sanitizeHtml";
 import { EmailTemplateItem } from "../types";
 
 export interface TemplateFormData {
@@ -152,7 +153,7 @@ export default function EmailTemplatesTab({
                   {/* Preview of Rich Text Body */}
                   <div className="p-3 bg-slate-50 dark:bg-black/40 rounded-[4px] border border-slate-200 dark:border-gray-800/80 text-xs text-slate-700 dark:text-gray-300 max-h-36 overflow-y-auto leading-relaxed space-y-1">
                     <div
-                      dangerouslySetInnerHTML={{ __html: tmpl.body }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(tmpl.body) }}
                       className="prose prose-xs max-w-none text-xs text-slate-700 dark:text-gray-300 dark:prose-invert"
                     />
                   </div>

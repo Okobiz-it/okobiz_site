@@ -1,4 +1,5 @@
 ﻿import { requireAdmin } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
@@ -23,15 +24,35 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const rateLimitRes = checkRateLimit(req, {
+      keyPrefix: "public-inquiries",
+      limit: 10,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (rateLimitRes) return rateLimitRes;
+
     const body = await req.json();
+    const name = String(body.name || "").trim().slice(0, 120);
+    const email = String(body.email || "").trim().slice(0, 160);
+    const phone = String(body.phone || "").trim().slice(0, 40);
+    const service = String(body.service || "General Inquiry").trim().slice(0, 120);
+    const message = String(body.message || "").trim().slice(0, 4000);
+
+    if (!name || !email || !message) {
+      return NextResponse.json(
+        { success: false, message: "Name, email, and message are required." },
+        { status: 400 }
+      );
+    }
+
     const store = getDataStore();
     const newInq = {
       _id: "inq-" + Date.now(),
-      name: body.name || "Anonymous",
-      email: body.email || "",
-      phone: body.phone || "",
-      service: body.service || "General Inquiry",
-      message: body.message || "",
+      name,
+      email,
+      phone,
+      service,
+      message,
       status: "new" as const,
       createdAt: new Date().toISOString()
     };

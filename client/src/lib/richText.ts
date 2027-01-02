@@ -1,15 +1,16 @@
 /**
  * Universal Rich Text / Markdown Formatter and Parser for Client Pages
  */
+import { sanitizeHtml } from "./sanitizeHtml";
 
 export function renderRichText(text?: string): string {
   if (!text || !text.trim()) {
     return "";
   }
 
-  // If text already contains HTML tags from WYSIWYG editor, return directly
+  // If text already contains HTML tags from WYSIWYG editor, sanitize before returning
   if (/<\s*(?:p|strong|b|em|i|u|h[1-6]|ul|ol|li|blockquote|code|pre|br|a)\b/i.test(text)) {
-    return text;
+    return sanitizeHtml(text);
   }
 
   const raw = text.replace(/\r\n/g, "\n");
@@ -134,7 +135,7 @@ export function renderRichText(text?: string): string {
   }
 
   closeList();
-  return output.join("\n");
+  return sanitizeHtml(output.join("\n"));
 }
 
 export function cleanSnippet(text?: string, maxLength?: number): string {

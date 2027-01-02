@@ -1,12 +1,20 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { signToken, checkDefaultCredentials } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { connectDB } from "@/lib/server/mongodb";
 import AdminUser from "@/models/AdminUser";
 import bcrypt from "bcryptjs";
 
 export async function POST(req: Request) {
   try {
+    const rateLimitRes = checkRateLimit(req, {
+      keyPrefix: "auth-login",
+      limit: 15,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (rateLimitRes) return rateLimitRes;
+
     const { email, password } = await req.json();
 
     if (!email || !password) {

@@ -1,4 +1,5 @@
 ﻿import { requireAdmin } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
@@ -58,6 +59,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const rateLimitRes = checkRateLimit(req, {
+      keyPrefix: "public-applications",
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (rateLimitRes) return rateLimitRes;
+
     const body = await req.json();
     const { name, email, phone, jobId, resumeUrl } = body;
 
@@ -128,14 +136,24 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-  const auth = await requireAdmin();
-  if (auth.errorResponse) return auth.errorResponse;
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await req.json();
-    const { _id, ...updates } = body;
+    const { _id } = body;
     if (!_id) return NextResponse.json({ success: false, message: "Application ID is required" }, { status: 400 });
 
+    const ALLOWED_STATUSES = ["new", "reviewing", "shortlisted", "interview", "offered", "rejected", "hired"];
+    const updates: Record<string, any> = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (typeof body.status === "string" && ALLOWED_STATUSES.includes(body.status)) {
+      updates.status = body.status;
+    }
+    if (typeof body.notes === "string") {
+      updates.notes = body.notes.slice(0, 5000);
+    }
+
     const store = getDataStore();
-    updates.updatedAt = new Date().toISOString();
 
     if (!store.jobApplications) store.jobApplications = [];
     const idx = store.jobApplications.findIndex((a: any) => a._id === _id);

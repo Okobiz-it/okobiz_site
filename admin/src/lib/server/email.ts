@@ -1,6 +1,27 @@
 import nodemailer from "nodemailer";
 import { getDataStore } from "./dataStore";
 
+function escapeHtml(value?: string | number | null): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function sanitizeHeader(value?: string): string {
+  return String(value ?? "").replace(/[\r\n]+/g, " ").trim();
+}
+
+function safeHref(url?: string): string {
+  const trimmed = String(url ?? "").trim();
+  if (/^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) {
+    return escapeHtml(trimmed);
+  }
+  return "#";
+}
+
 interface SendEmailParams {
   to?: string;
   subject: string;
@@ -45,9 +66,9 @@ export async function sendEmail({ to, subject, html, text, replyTo }: SendEmailP
 
   return transporter.sendMail({
     from,
-    to: recipient,
-    replyTo,
-    subject,
+    to: sanitizeHeader(recipient),
+    replyTo: replyTo ? sanitizeHeader(replyTo) : undefined,
+    subject: sanitizeHeader(subject),
     html,
     text,
   });
@@ -98,8 +119,8 @@ export async function sendCandidateEmail({
 
   await transporter.sendMail({
     from,
-    to,
-    subject,
+    to: sanitizeHeader(to),
+    subject: sanitizeHeader(subject),
     html: messageHtml,
   });
 
@@ -124,7 +145,14 @@ export async function sendInquiryNotification(inquiry: {
   timeline?: string;
   message: string;
 }) {
-  const subjectLine = `New Inquiry from ${inquiry.name}: ${inquiry.subject || inquiry.service || "Website Contact"}`;
+  const safeName = escapeHtml(inquiry.name);
+  const safeEmail = escapeHtml(inquiry.email);
+  const safePhone = escapeHtml(inquiry.phone);
+  const safeService = escapeHtml(inquiry.service);
+  const safeBudget = escapeHtml(inquiry.budget);
+  const safeTimeline = escapeHtml(inquiry.timeline);
+  const safeMessage = escapeHtml(inquiry.message);
+  const subjectLine = sanitizeHeader(`New Inquiry from ${inquiry.name}: ${inquiry.subject || inquiry.service || "Website Contact"}`);
 
   const htmlBody = `
   <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
@@ -132,37 +160,37 @@ export async function sendInquiryNotification(inquiry: {
     <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
       <tr>
         <td style="padding: 8px; font-weight: bold; width: 120px;">Name:</td>
-        <td style="padding: 8px;">${inquiry.name}</td>
+        <td style="padding: 8px;">${safeName}</td>
       </tr>
       <tr>
         <td style="padding: 8px; font-weight: bold;">Email:</td>
-        <td style="padding: 8px;"><a href="mailto:${inquiry.email}">${inquiry.email}</a></td>
+        <td style="padding: 8px;"><a href="mailto:${safeEmail}">${safeEmail}</a></td>
       </tr>
       ${inquiry.phone ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Phone:</td>
-        <td style="padding: 8px;">${inquiry.phone}</td>
+        <td style="padding: 8px;">${safePhone}</td>
       </tr>` : ""}
       ${inquiry.service ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Service:</td>
-        <td style="padding: 8px;">${inquiry.service}</td>
+        <td style="padding: 8px;">${safeService}</td>
       </tr>` : ""}
       ${inquiry.budget ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Budget:</td>
-        <td style="padding: 8px;">${inquiry.budget}</td>
+        <td style="padding: 8px;">${safeBudget}</td>
       </tr>` : ""}
       ${inquiry.timeline ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Timeline:</td>
-        <td style="padding: 8px;">${inquiry.timeline}</td>
+        <td style="padding: 8px;">${safeTimeline}</td>
       </tr>` : ""}
     </table>
 
     <div style="margin-top: 20px; padding: 15px; background-color: #f8fafc; border-radius: 6px; border-left: 4px solid #0167D6;">
       <h4 style="margin-top: 0; margin-bottom: 8px; color: #334155;">Message:</h4>
-      <p style="white-space: pre-wrap; margin: 0; color: #1e293b;">${inquiry.message}</p>
+      <p style="white-space: pre-wrap; margin: 0; color: #1e293b;">${safeMessage}</p>
     </div>
 
     <p style="margin-top: 25px; font-size: 12px; color: #64748b; text-align: center;">
@@ -192,7 +220,7 @@ export async function sendApplicationNotification(application: {
   resumeUrl?: string;
   coverLetter?: string;
 }) {
-  const subjectLine = `New Job Application: ${application.fullName} - ${application.jobTitle}`;
+  const subjectLine = sanitizeHeader(`New Job Application: ${application.fullName} - ${application.jobTitle}`);
 
   const htmlBody = `
   <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
@@ -200,46 +228,46 @@ export async function sendApplicationNotification(application: {
     <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
       <tr>
         <td style="padding: 8px; font-weight: bold; width: 140px;">Applicant:</td>
-        <td style="padding: 8px;">${application.fullName}</td>
+        <td style="padding: 8px;">${escapeHtml(application.fullName)}</td>
       </tr>
       <tr>
         <td style="padding: 8px; font-weight: bold;">Position:</td>
-        <td style="padding: 8px; font-weight: bold; color: #0167D6;">${application.jobTitle}</td>
+        <td style="padding: 8px; font-weight: bold; color: #0167D6;">${escapeHtml(application.jobTitle)}</td>
       </tr>
       <tr>
         <td style="padding: 8px; font-weight: bold;">Email:</td>
-        <td style="padding: 8px;"><a href="mailto:${application.email}">${application.email}</a></td>
+        <td style="padding: 8px;"><a href="mailto:${escapeHtml(application.email)}">${escapeHtml(application.email)}</a></td>
       </tr>
       <tr>
         <td style="padding: 8px; font-weight: bold;">Phone:</td>
-        <td style="padding: 8px;">${application.phone}</td>
+        <td style="padding: 8px;">${escapeHtml(application.phone)}</td>
       </tr>
       ${application.yearsOfExperience ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Experience:</td>
-        <td style="padding: 8px;">${application.yearsOfExperience}</td>
+        <td style="padding: 8px;">${escapeHtml(application.yearsOfExperience)}</td>
       </tr>` : ""}
       ${application.expectedSalary ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Expected Salary:</td>
-        <td style="padding: 8px;">${application.expectedSalary}</td>
+        <td style="padding: 8px;">${escapeHtml(application.expectedSalary)}</td>
       </tr>` : ""}
       ${application.portfolioUrl ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Portfolio/LinkedIn:</td>
-        <td style="padding: 8px;"><a href="${application.portfolioUrl}" target="_blank">${application.portfolioUrl}</a></td>
+        <td style="padding: 8px;"><a href="${safeHref(application.portfolioUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(application.portfolioUrl)}</a></td>
       </tr>` : ""}
       ${application.resumeUrl ? `
       <tr>
         <td style="padding: 8px; font-weight: bold;">Resume Link:</td>
-        <td style="padding: 8px;"><a href="${application.resumeUrl}" target="_blank" style="color: #0167D6; font-weight: bold;">View Resume</a></td>
+        <td style="padding: 8px;"><a href="${safeHref(application.resumeUrl)}" target="_blank" rel="noopener noreferrer" style="color: #0167D6; font-weight: bold;">View Resume</a></td>
       </tr>` : ""}
     </table>
 
     ${application.coverLetter ? `
     <div style="margin-top: 20px; padding: 15px; background-color: #f8fafc; border-radius: 6px; border-left: 4px solid #0167D6;">
       <h4 style="margin-top: 0; margin-bottom: 8px; color: #334155;">Cover Note:</h4>
-      <p style="white-space: pre-wrap; margin: 0; color: #1e293b;">${application.coverLetter}</p>
+      <p style="white-space: pre-wrap; margin: 0; color: #1e293b;">${escapeHtml(application.coverLetter)}</p>
     </div>` : ""}
 
     <p style="margin-top: 25px; font-size: 12px; color: #64748b; text-align: center;">
@@ -288,19 +316,23 @@ export async function sendQuotationEmail({
 
   const formattedTotal = Number(grandTotal || 0).toLocaleString("en-BD");
 
+  const safeClientName = escapeHtml(clientName);
+  const safeQuoteSubject = escapeHtml(quoteSubject);
+  const safeRefNo = escapeHtml(refNo);
+
   const orgLine = organizationName
-    ? `<div class="row"><span class="label">Organization:</span><span class="val">${organizationName}</span></div>`
+    ? `<div class="row"><span class="label">Organization:</span><span class="val">${escapeHtml(organizationName)}</span></div>`
     : "";
 
   const wordsLine = inWords
-    ? `<div style="font-size: 12px; color: #64748b; margin-top: 6px; font-style: italic;">In Words: ${inWords}</div>`
+    ? `<div style="font-size: 12px; color: #64748b; margin-top: 6px; font-style: italic;">In Words: ${escapeHtml(inWords)}</div>`
     : "";
 
   const onlineBtn = viewOnlineUrl
-    ? `<div style="text-align: center; margin: 24px 0;"><a href="${viewOnlineUrl}" class="btn" target="_blank">📄 View & Print Official Quotation (PDF)</a></div>`
+    ? `<div style="text-align: center; margin: 24px 0;"><a href="${safeHref(viewOnlineUrl)}" class="btn" target="_blank" rel="noopener noreferrer">📄 View & Print Official Quotation (PDF)</a></div>`
     : "";
 
-  const clientHeaderGreeting = organizationName ? `(${organizationName})` : "";
+  const clientHeaderGreeting = organizationName ? `(${escapeHtml(organizationName)})` : "";
 
   const html = `
   <!DOCTYPE html>
@@ -336,25 +368,25 @@ export async function sendQuotationEmail({
       </div>
       <div class="content">
         <p style="font-size: 15px; margin-top: 0;">
-          Dear <strong>${clientName}</strong> ${clientHeaderGreeting},
+          Dear <strong>${safeClientName}</strong> ${clientHeaderGreeting},
         </p>
         <p style="font-size: 14px;">
-          Thank you for showing interest in our software and POS hardware solutions. We are pleased to submit our formal quotation for <strong>${quoteSubject}</strong>.
+          Thank you for showing interest in our software and POS hardware solutions. We are pleased to submit our formal quotation for <strong>${safeQuoteSubject}</strong>.
         </p>
 
         <div class="quote-card">
           <div class="row">
             <span class="label">Reference No:</span>
-            <span class="val">${refNo}</span>
+            <span class="val">${safeRefNo}</span>
           </div>
           <div class="row">
             <span class="label">Client:</span>
-            <span class="val">${clientName}</span>
+            <span class="val">${safeClientName}</span>
           </div>
           ${orgLine}
           <div class="row">
             <span class="label">Subject:</span>
-            <span class="val">${quoteSubject}</span>
+            <span class="val">${safeQuoteSubject}</span>
           </div>
 
           <div class="total-row">
@@ -415,8 +447,8 @@ export async function sendQuotationEmail({
 
   return transporter.sendMail({
     from,
-    to,
-    subject: `📄 Quotation: ${quoteSubject} [Ref: ${refNo}] - okobiz`,
+    to: sanitizeHeader(to),
+    subject: sanitizeHeader(`📄 Quotation: ${quoteSubject} [Ref: ${refNo}] - okobiz`),
     html,
     attachments: attachments.length > 0 ? attachments : undefined,
   });

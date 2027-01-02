@@ -61,25 +61,52 @@ async function isValidJwtToken(token: string | undefined): Promise<boolean> {
   }
 }
 
+function getAllowedOrigins(): Set<string> {
+  const configured = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const clientUrl = (process.env.NEXT_PUBLIC_CLIENT_URL || "").trim().replace(/\/+$/, "");
+  const defaults = [
+    "https://okobiz.com",
+    "https://www.okobiz.com",
+    "https://okobizclient.vercel.app",
+    "https://okobizadmin.vercel.app",
+    ...(process.env.NODE_ENV !== "production"
+      ? ["http://localhost:3000", "http://localhost:3001", "http://localhost:3005"]
+      : []),
+  ];
+  const all = [...defaults, ...configured];
+  if (clientUrl) all.push(clientUrl);
+  return new Set(all);
+}
+
+function applyCorsHeaders(request: NextRequest, response: NextResponse): NextResponse {
+  const origin = request.headers.get("origin")?.trim().replace(/\/+$/, "");
+  if (origin && getAllowedOrigins().has(origin)) {
+    response.headers.set("Access-Control-Allow-Origin", origin);
+    response.headers.set("Access-Control-Allow-Credentials", "true");
+    response.headers.set("Vary", "Origin");
+  }
+  response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS");
+  response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept");
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. CORS support for all /api routes (tightened in Phase 2)
+  // 1. Allowlisted CORS support for /api routes
   if (pathname.startsWith("/api/")) {
     if (request.method === "OPTIONS") {
       const response = new NextResponse(null, { status: 204 });
-      response.headers.set("Access-Control-Allow-Origin", "*");
-      response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS");
-      response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept");
+      applyCorsHeaders(request, response);
       response.headers.set("Access-Control-Max-Age", "86400");
       return response;
     }
 
     const response = NextResponse.next();
-    response.headers.set("Access-Control-Allow-Origin", "*");
-    response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS");
-    response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept");
-    return response;
+    return applyCorsHeaders(request, response);
   }
 
   const token = request.cookies.get("admin_token")?.value;

@@ -1,3 +1,4 @@
+import "server-only";
 // Server-only helper for authenticating with and calling the BizPos Super Admin backend API.
 // Supports comma-separated BIZPOS_API_BASE_URL entries with automatic fallback.
 // Never import this module in Client Components.
@@ -58,6 +59,7 @@ async function fetchAppTokenForUrl(
         client_secret: clientSecret,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(12000),
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : "Network error";
@@ -162,6 +164,7 @@ export async function bizposFetch<T = unknown>(
         ...init,
         headers,
         cache: "no-store",
+        signal: init.signal ?? AbortSignal.timeout(15000),
       });
     };
 

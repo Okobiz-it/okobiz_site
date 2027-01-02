@@ -72,7 +72,7 @@ export async function PUT(
         to_stage: body.funnel_stage,
         changed_at: new Date().toISOString(),
         changed_by: body.updated_by || body.assigned_salesman_name || "Super Admin",
-        note: body.stage_note || `Moved ${existing.funnel_stage} â†’ ${body.funnel_stage}`,
+        note: body.stage_note || `Moved ${existing.funnel_stage} → ${body.funnel_stage}`,
       });
     }
 
@@ -89,7 +89,7 @@ export async function PUT(
         ? "Partial"
         : "Unpaid";
 
-    const updateData = {
+    const updateData: Record<string, any> = {
       ...body,
       unmatured_origin: unmaturedOrigin,
       stage_history: stageHistory,
@@ -100,8 +100,13 @@ export async function PUT(
       record_version: (existing?.record_version || 1) + 1,
       updated_at: new Date().toISOString(),
     };
+    // Prevent overwriting immutable / privileged record metadata
     delete updateData._id;
+    delete updateData.id;
+    delete updateData.created_at;
+    delete updateData.created_by;
     delete updateData.stage_note;
+    delete updateData.__v;
 
     const db = await connectDB();
     let updated: any = null;

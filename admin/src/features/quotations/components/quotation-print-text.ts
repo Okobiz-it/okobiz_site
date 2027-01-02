@@ -156,7 +156,7 @@ export function splitBlockForAvailableHeight(
   const targetChars = linesThatFit * charPerLine;
   let splitPos = -1;
 
-  const punctRegex = /([.?!;:\u0964]["'"']?\s+)(?=[A-Z0-9\u0980-\u09FF"'"â€˜<])/g;
+  const punctRegex = /([.?!;:\u0964]["'"']?\s+)(?=[A-Z0-9\u0980-\u09FF"'"‘<])/g;
   let pMatch: RegExpExecArray | null;
   while ((pMatch = punctRegex.exec(inner)) !== null) {
     const end = pMatch.index + pMatch[0].length;
