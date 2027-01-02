@@ -68,48 +68,144 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
     );
   };
 
-  // Expandable menus state (nested submenus are scoped by `${item.name}::${sub.name}` to avoid collisions)
+  // Recursively seed initial open state for all nested menus
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {
       "Quotation & Bill": false,
       "Client CMS": true,
     };
+    const visitSubItems = (items: SubMenuItem[], parentKey: string) => {
+      items.forEach((sub) => {
+        if (sub.subItems && sub.subItems.length > 0) {
+          const key = `${parentKey}::${sub.name}`;
+          initial[key] = hasActiveSubItem(sub);
+          visitSubItems(sub.subItems, key);
+        }
+      });
+    };
     MENU_ITEMS.forEach((item) => {
       if (item.subItems) {
         initial[item.name] = hasActiveSubItem(item);
-        item.subItems.forEach((sub) => {
-          if (sub.subItems) {
-            initial[`${item.name}::${sub.name}`] = hasActiveSubItem(sub);
-          }
-        });
+        visitSubItems(item.subItems, item.name);
       }
     });
     return initial;
   });
 
-  // Keep active section expanded on route changes
+  // Keep active ancestor chain expanded on route changes
   useEffect(() => {
     setOpenMenus((prev) => {
       const next = { ...prev };
       let changed = false;
+      const expandActive = (items: SubMenuItem[], parentKey: string) => {
+        items.forEach((sub) => {
+          if (sub.subItems && sub.subItems.length > 0) {
+            const key = `${parentKey}::${sub.name}`;
+            if (hasActiveSubItem(sub) && !next[key]) {
+              next[key] = true;
+              changed = true;
+            }
+            expandActive(sub.subItems, key);
+          }
+        });
+      };
       MENU_ITEMS.forEach((item) => {
         if (item.subItems && hasActiveSubItem(item) && !next[item.name]) {
           next[item.name] = true;
           changed = true;
         }
-        item.subItems?.forEach((sub) => {
-          if (sub.subItems && hasActiveSubItem(sub)) {
-            const nestedKey = `${item.name}::${sub.name}`;
-            if (!next[nestedKey]) {
-              next[nestedKey] = true;
-              changed = true;
-            }
-          }
-        });
+        if (item.subItems) {
+          expandActive(item.subItems, item.name);
+        }
       });
       return changed ? next : prev;
     });
   }, [pathname]);
+
+  // Recursive renderer for expanded sidebar submenus (supports arbitrary nesting depth)
+  const renderExpandedSubItems = (
+    items: SubMenuItem[],
+    parentKey: string,
+    fallbackIcon: typeof MENU_ITEMS[number]["icon"],
+    depth = 1
+  ): React.ReactNode => {
+    return items.map((sub) => {
+      const SubIcon = sub.icon || fallbackIcon;
+      const hasNested = Boolean(sub.subItems && sub.subItems.length > 0);
+      const isNestedActive = hasNested && hasActiveSubItem(sub);
+      const isSubActive = isRouteActive(sub.href) || isNestedActive;
+
+      if (hasNested && sub.subItems) {
+        const nestedKey = `${parentKey}::${sub.name}`;
+        const isSubOpen = openMenus[nestedKey] ?? isNestedActive;
+        const textSizeClass = depth === 1 ? "text-[13.5px]" : "text-[13px]";
+        const iconSize = depth === 1 ? 16 : 15;
+        const padX = depth === 1 ? "px-3" : "px-2.5";
+
+        return (
+          <div key={nestedKey} className="space-y-0.5">
+            <button
+              type="button"
+              onClick={() => toggleMenu(nestedKey)}
+              className={`w-full flex items-center justify-between rounded-[4px] ${textSizeClass} font-medium py-1.5 ${padX} transition duration-150 cursor-pointer border-0 !border-none !shadow-none ${
+                isNestedActive
+                  ? "!bg-blue-50/70 text-[#0167D6] dark:!bg-blue-900/20 dark:text-blue-400 font-semibold"
+                  : "!bg-transparent text-slate-600 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
+              }`}
+            >
+              <div className="flex items-center gap-2.5 truncate">
+                <SubIcon
+                  size={iconSize}
+                  className={`shrink-0 ${
+                    isNestedActive
+                      ? "text-[#0167D6] dark:text-blue-400"
+                      : "text-slate-500 dark:text-gray-400"
+                  }`}
+                />
+                <span className="truncate">{sub.name}</span>
+              </div>
+              {isSubOpen ? (
+                <ChevronDown size={13} className="text-slate-400 shrink-0" />
+              ) : (
+                <ChevronRight size={13} className="text-slate-400 shrink-0" />
+              )}
+            </button>
+            {isSubOpen && (
+              <div className="pl-3.5 space-y-0.5 animate-in fade-in-50 duration-150">
+                {renderExpandedSubItems(sub.subItems, nestedKey, SubIcon, depth + 1)}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      const isLeaf = depth >= 2;
+      return (
+        <Link
+          key={sub.href}
+          href={sub.href}
+          onClick={onClose}
+          className={`flex items-center gap-2.5 rounded-[4px] ${
+            isLeaf ? "text-[12.8px] py-1.5 px-2.5" : "text-[13.4px] py-1.5 px-3"
+          } font-medium transition duration-150 border-0 !border-none !shadow-none ${
+            isSubActive
+              ? "!bg-[#0167D6] text-white text-white-always shadow-xs font-semibold"
+              : isLeaf
+                ? "!bg-transparent text-slate-500 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
+                : "!bg-transparent text-slate-600 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
+          }`}
+        >
+          <SubIcon
+            size={isLeaf ? 14 : 16}
+            className={`shrink-0 ${
+              isSubActive ? "text-white text-white-always" : "text-slate-400 dark:text-gray-400"
+            }`}
+          />
+          <span className="truncate">{sub.name}</span>
+        </Link>
+      );
+    });
+  };
 
   const toggleMenu = (name: string) => {
     setOpenMenus((prev) => ({ ...prev, [name]: !prev[name] }));
@@ -298,84 +394,7 @@ export default function Sidebar({ onClose, isCollapsed = false, onToggleCollapse
 
                 {isOpen && (
                   <div className="pl-3.5 pr-1 py-0.5 space-y-0.5 animate-in fade-in-50 duration-150">
-                    {item.subItems.map((sub) => {
-                      const SubIcon = sub.icon || Icon;
-                      const hasNested = Boolean(sub.subItems && sub.subItems.length > 0);
-                      const isNestedActive = hasNested && hasActiveSubItem(sub);
-                      const isSubActive = isRouteActive(sub.href) || isNestedActive;
-
-                      if (hasNested && sub.subItems) {
-                        const nestedKey = `${item.name}::${sub.name}`;
-                        const isSubOpen = openMenus[nestedKey] ?? isNestedActive;
-                        return (
-                          <div key={nestedKey} className="space-y-0.5">
-                            <button
-                              type="button"
-                              onClick={() => toggleMenu(nestedKey)}
-                              className={`w-full flex items-center justify-between rounded-[4px] text-[13.4px] font-medium py-1.5 px-3 transition duration-150 cursor-pointer border-0 !border-none !shadow-none ${
-                                isNestedActive
-                                  ? "!bg-blue-50/70 text-[#0167D6] dark:!bg-blue-900/20 dark:text-blue-400 font-semibold"
-                                  : "!bg-transparent text-slate-600 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 truncate">
-                                <SubIcon size={15} className="shrink-0" />
-                                <span className="truncate">{sub.name}</span>
-                              </div>
-                              {isSubOpen ? (
-                                <ChevronDown size={13} className="text-slate-400 shrink-0" />
-                              ) : (
-                                <ChevronRight size={13} className="text-slate-400 shrink-0" />
-                              )}
-                            </button>
-                            {isSubOpen && (
-                              <div className="pl-4 space-y-0.5">
-                                {sub.subItems.map((leaf) => {
-                                  const LeafIcon = leaf.icon || SubIcon;
-                                  const isLeafActive = isRouteActive(leaf.href);
-                                  return (
-                                    <Link
-                                      key={leaf.href}
-                                      href={leaf.href}
-                                      onClick={onClose}
-                                      className={`flex items-center gap-2 rounded-[4px] text-[12.8px] font-medium py-1.5 px-2.5 transition duration-150 border-0 !border-none !shadow-none ${
-                                        isLeafActive
-                                          ? "!bg-[#0167D6] text-white text-white-always shadow-xs font-semibold"
-                                          : "!bg-transparent text-slate-500 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
-                                      }`}
-                                    >
-                                      <LeafIcon size={14} className="shrink-0" />
-                                      <span className="truncate">{leaf.name}</span>
-                                    </Link>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <Link
-                          key={sub.href}
-                          href={sub.href}
-                          onClick={onClose}
-                          className={`flex items-center gap-2.5 rounded-[4px] text-[13.4px] font-medium py-1.5 px-3 transition duration-150 border-0 !border-none !shadow-none ${
-                            isSubActive
-                              ? "!bg-[#0167D6] text-white text-white-always shadow-xs font-semibold"
-                              : "!bg-transparent text-slate-600 hover:text-slate-900 hover:!bg-slate-100 dark:text-gray-400 dark:hover:text-white dark:hover:!bg-gray-800/40"
-                          }`}
-                        >
-                          <SubIcon
-                            size={16}
-                            className={`shrink-0 ${
-                              isSubActive ? "text-white text-white-always" : "text-slate-400 dark:text-gray-400"
-                            }`}
-                          />
-                          <span className="truncate">{sub.name}</span>
-                        </Link>
-                      );
-                    })}
+                    {renderExpandedSubItems(item.subItems, item.name, Icon, 1)}
                   </div>
                 )}
               </div>
