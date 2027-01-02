@@ -46,11 +46,11 @@ export async function POST(req: Request) {
     const email = String(body.email || "").trim().slice(0, 160);
     const phone = String(body.phone || "").trim().slice(0, 40);
     const service = String(body.service || "General Inquiry").trim().slice(0, 120);
-    const message = String(body.message || "").trim().slice(0, 4000);
+    const message = String(body.message || "").trim().slice(0, 4000) || service;
 
-    if (!name || !email || !message) {
+    if (!name || (!email && !phone)) {
       return NextResponse.json(
-        { success: false, message: "Name, email, and message are required." },
+        { success: false, message: "Name and at least an email or phone number are required." },
         { status: 400 }
       );
     }

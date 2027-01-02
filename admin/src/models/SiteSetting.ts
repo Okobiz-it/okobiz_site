@@ -2,6 +2,7 @@ import mongoose, { Schema } from "mongoose";
 
 export interface ISiteSetting {
   siteName: string;
+  tagline?: string;
   contactPhone: string;
   contactEmail: string;
   contactAddress: string;
@@ -23,6 +24,7 @@ export interface ISiteSetting {
 
 const SiteSettingSchema = new Schema<ISiteSetting>({
   siteName: { type: String, default: "okobiz" },
+  tagline: { type: String, default: "Leading the Digital Revolution" },
   contactPhone: { type: String, default: "01973-590937" },
   contactEmail: { type: String, default: "info@okobiz.com" },
   contactAddress: { type: String, default: "Uttara, Dhaka, Bangladesh" },

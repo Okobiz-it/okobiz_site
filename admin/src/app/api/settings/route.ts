@@ -21,6 +21,7 @@ function pickAllowedSettings(body: Record<string, any>) {
   const safe: Record<string, any> = {};
   const stringFields = [
     "siteName",
+    "tagline",
     "contactPhone",
     "contactEmail",
     "contactAddress",
