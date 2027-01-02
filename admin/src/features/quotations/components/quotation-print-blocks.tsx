@@ -103,7 +103,7 @@ export const ContinuationHeader: React.FC<{ data: QuotationPrintData }> = ({ dat
 
 export const TableContinuesNote = () => (
   <div className="table-continues-note text-[10px] text-zinc-500 font-semibold italic text-right mt-1 pb-1 shrink-0">
-    Scope of work continues on next page â†’
+    Scope of work continues on next page →
   </div>
 );
 

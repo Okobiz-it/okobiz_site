@@ -48,7 +48,7 @@ export const OPPORTUNITY_STAGES: {
   { code: "C1", label: "C1 — Deal Accepted (৳0 Paid)", shortTitle: "C1: Accepted" },
   { code: "C2", label: "C2 — Advance Paid", shortTitle: "C2: Advance" },
   { code: "C3", label: "C3 — Job Finished & Paid", shortTitle: "C3: Finished" },
-  { code: "Closed Won", label: "Closed Won â†’ Project", shortTitle: "Closed Won" },
+  { code: "Closed Won", label: "Closed Won → Project", shortTitle: "Closed Won" },
   { code: "Lost", label: "Lost", shortTitle: "Lost" },
   { code: "Fraud", label: "Fraud", shortTitle: "Fraud" },
 ];
