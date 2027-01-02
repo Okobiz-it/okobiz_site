@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { createSlug } from "@/lib/slug";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { createSlug } from "@/lib/utils/slug";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 import { JobOpening, DEPARTMENTS } from "../types";
 import { JobFormData } from "../components/JobFormModal";
 

@@ -6,9 +6,9 @@ import {
   UploadCloud, Loader2, ExternalLink, Film, Calendar, Info,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "@/lib/toast";
-import { confirmAction } from "@/lib/confirm";
-import { getClientLink } from "@/lib/clientUrl";
+import { toast } from "@/lib/utils/toast";
+import { confirmAction } from "@/lib/utils/confirm";
+import { getClientLink } from "@/lib/utils/clientUrl";
 import Link from "next/link";
 import { ServiceSpecialHighlights } from "./ServiceSpecialHighlights";
 import { AmenityModals } from "./AmenityModals";

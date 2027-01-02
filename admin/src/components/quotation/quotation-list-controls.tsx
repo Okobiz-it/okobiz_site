@@ -3,7 +3,7 @@
 import React from "react";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DateRangePreset } from "@/lib/quotation-revisions";
+import { DateRangePreset } from "@/lib/quotation/quotation-revisions";
 
 interface DateRangeFilterControlProps {
   value: DateRangePreset;

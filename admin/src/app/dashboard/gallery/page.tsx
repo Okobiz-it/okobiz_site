@@ -1,11 +1,11 @@
 "use client";
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import { Plus, Edit2, Trash2, Search, ImageIcon, X, Image as PhotoIcon, Check, UploadCloud } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 
 export default function GalleryAdminPage() {
   const queryClient = useQueryClient();

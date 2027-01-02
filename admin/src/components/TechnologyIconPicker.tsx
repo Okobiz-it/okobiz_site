@@ -10,7 +10,7 @@ import {
   Plus,
   Minus,
 } from "lucide-react";
-import { TECH_CATALOG, TechItem, renderTechSvg, getTechIcon } from "@/lib/techIcons";
+import { TECH_CATALOG, TechItem, renderTechSvg, getTechIcon } from "@/lib/utils/techIcons";
 
 interface TechnologyIconPickerProps {
   selected: string[];

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   GitBranch,
   LayoutGrid,
@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
+import { toast } from "@/lib/utils/toast";
 import {
   CrmCustomer,
   CrmSalesman,

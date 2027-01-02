@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Edit2, Trash2, ExternalLink, Play, Star, Sparkles, ImageIcon } from "lucide-react";
-import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
+import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/utils/youtube";
 
 interface PortfolioGridCardProps {
   item: any;

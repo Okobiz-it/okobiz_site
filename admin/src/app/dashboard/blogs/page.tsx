@@ -3,11 +3,11 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import { Plus, Edit2, Trash2, BookOpen, Search, User } from "lucide-react";
-import { cleanSnippet } from "@/lib/richText";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { cleanSnippet } from "@/lib/utils/richText";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 
 export default function BlogsPage() {
   const queryClient = useQueryClient();

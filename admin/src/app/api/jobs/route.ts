@@ -1,11 +1,11 @@
-﻿import { requireAdmin } from "@/lib/auth";
+﻿import { requireAdmin } from "@/lib/server/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { getDataStore, saveDatastore } from "@/lib/dataStore";
-import { connectDB } from "@/lib/mongodb";
+import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
+import { connectDB } from "@/lib/server/mongodb";
 import JobOpening from "@/models/JobOpening";
 import JobApplication from "@/models/JobApplication";
-import { createSlug } from "@/lib/slug";
+import { createSlug } from "@/lib/utils/slug";
 
 export async function GET(req: Request) {
   try {

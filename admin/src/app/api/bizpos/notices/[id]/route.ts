@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
-import { bizposFetch } from "@/lib/bizpos-client";
+import { getAdminSession } from "@/lib/server/auth";
+import { bizposFetch } from "@/lib/integrations/bizpos-client";
 
 type RouteContext = { params: Promise<{ id: string }> };
 

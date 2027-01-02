@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { subscribeToasts, toast } from "@/lib/toast";
+import { subscribeToasts, toast } from "@/lib/utils/toast";
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, Loader2, X } from "lucide-react";
 
 export function Toaster() {

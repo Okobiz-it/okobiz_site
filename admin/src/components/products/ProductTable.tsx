@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { cleanSnippet } from "@/lib/richText";
+import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/utils/youtube";
+import { cleanSnippet } from "@/lib/utils/richText";
 import {
   Play,
   ExternalLink,
@@ -20,7 +20,7 @@ import {
   List
 } from "lucide-react";
 
-import { getClientLink } from "@/lib/clientUrl";
+import { getClientLink } from "@/lib/utils/clientUrl";
 
 interface ProductTableProps {
   products: any[];

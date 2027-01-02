@@ -5,9 +5,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { MessageSquare, RefreshCw, Search, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toast } from "@/lib/toast";
+import { toast } from "@/lib/utils/toast";
 import { CrmAvatar } from "@/components/crm/crm-ui";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import LiveChatThreadPane from "@/components/biz-shared/LiveChatThreadPane";
 
 interface LiveChatMessage {

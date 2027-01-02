@@ -2,7 +2,7 @@
 
 import React, { useRef } from "react";
 import { Video, ImageIcon, Loader2, UploadCloud, Trash2 } from "lucide-react";
-import { isYouTubeUrl, getYouTubeEmbedUrl } from "@/lib/youtube";
+import { isYouTubeUrl, getYouTubeEmbedUrl } from "@/lib/utils/youtube";
 import { ProductFormState } from "./types";
 
 interface ProductMediaTabProps {

@@ -18,8 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { toast } from "@/lib/utils/toast";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   ALL_RESTOBIZ_PERMISSIONS,
   type RestobizRoleItem,

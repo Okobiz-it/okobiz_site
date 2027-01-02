@@ -1,4 +1,4 @@
-﻿import type { DataStoreSchema } from "./dataStoreSchema";
+﻿import type { DataStoreSchema } from "../server/dataStoreSchema";
 
 export const DEFAULT_STORE_PART1: Pick<DataStoreSchema, "heroSlides" | "clients" | "themes" | "blogs" | "team"> = {
   heroSlides: [

@@ -14,7 +14,7 @@ import {
   OkobizFooterBanner,
 } from "./okobiz-letterhead-page";
 import { type QuotationPrintData, type QuotationPageModel, formatPrice } from "./quotation-print-types";
-import { sanitizeHtml } from "@/lib/sanitizeHtml";
+import { sanitizeHtml } from "@/lib/utils/sanitizeHtml";
 
 export const SignatoryBlock: React.FC<{ data: QuotationPrintData }> = ({ data }) => {
   const signatoryTitleDisplay = (() => {

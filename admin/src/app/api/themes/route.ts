@@ -1,11 +1,11 @@
-﻿import { requireAdmin } from "@/lib/auth";
+﻿import { requireAdmin } from "@/lib/server/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { getDataStore, saveDatastore } from "@/lib/dataStore";
-import { connectDB } from "@/lib/mongodb";
+import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
+import { connectDB } from "@/lib/server/mongodb";
 import ThemeItem from "@/models/ThemeItem";
-import { deleteFromCloudinary } from "@/lib/cloudinary";
-import { createSlug } from "@/lib/slug";
+import { deleteFromCloudinary } from "@/lib/server/cloudinary";
+import { createSlug } from "@/lib/utils/slug";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);

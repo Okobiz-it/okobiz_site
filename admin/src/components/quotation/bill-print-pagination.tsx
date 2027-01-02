@@ -1,10 +1,10 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { numberToWords } from "@/lib/number-to-words";
-import { format } from "@/lib/date";
+import { numberToWords } from "@/lib/quotation/number-to-words";
+import { format } from "@/lib/utils/date";
 import { QUOTATION_CSS } from "./quotation-print-types";
-import { createSandbox, nextFrame } from "@/lib/quotation-paginator-helpers";
+import { createSandbox, nextFrame } from "@/lib/quotation/quotation-paginator-helpers";
 import {
   type BillRow,
   type BillPrintData,

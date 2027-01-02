@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   GraduationCap,
   Plus,

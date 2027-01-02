@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
+import { getAdminSession } from "@/lib/server/auth";
 
 function isAllowedDocumentUrl(rawUrl: string): URL | null {
   try {

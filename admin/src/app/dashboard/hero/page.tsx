@@ -1,10 +1,10 @@
 "use client";
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import { Plus, Edit2, Trash2, Sliders, Check, X, Image as ImageIcon, ArrowRight, UploadCloud } from "lucide-react";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 
 export default function HeroSlidesPage() {
   const queryClient = useQueryClient();

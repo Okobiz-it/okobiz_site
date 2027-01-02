@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-client";
+import { queryKeys } from "@/lib/utils/query-client";
 import Link from "next/link";
 import {
   BookOpen,
@@ -21,8 +21,8 @@ import {
   Globe
 } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
-import { createSlug } from "@/lib/slug";
-import { toast } from "@/lib/toast";
+import { createSlug } from "@/lib/utils/slug";
+import { toast } from "@/lib/utils/toast";
 
 export interface BlogFormData {
   _id?: string;
@@ -57,7 +57,7 @@ const BLOG_CATEGORIES = [
   "Design & User Experience"
 ];
 
-import { getClientLink } from "@/lib/clientUrl";
+import { getClientLink } from "@/lib/utils/clientUrl";
 
 interface BlogFormProps {
   initialData?: any;

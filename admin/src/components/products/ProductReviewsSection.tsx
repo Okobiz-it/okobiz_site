@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Quote, Plus, Edit2, Trash, Trash2, Star, X } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "@/lib/utils/toast";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProductFormState, ProductReviewForm } from "./types";
 

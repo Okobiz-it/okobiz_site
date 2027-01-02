@@ -3,12 +3,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-client";
+import { queryKeys } from "@/lib/utils/query-client";
 import { Receipt } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "@/lib/utils/toast";
 import { BillPrintSheet, BillRow } from "./bill-print-sheet";
-import { numberToWords } from "@/lib/number-to-words";
-import { parseRevisionRef } from "@/lib/quotation-revisions";
+import { numberToWords } from "@/lib/quotation/number-to-words";
+import { parseRevisionRef } from "@/lib/quotation/quotation-revisions";
 import { DocumentClientDetailsSection } from "./DocumentClientDetailsSection";
 import { BillExpenseSection } from "./BillExpenseSection";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";

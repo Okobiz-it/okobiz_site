@@ -3,7 +3,7 @@
 import React from "react";
 import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/lib/toast";
+import { toast } from "@/lib/utils/toast";
 
 interface DocumentPreviewModalProps {
   open: boolean;

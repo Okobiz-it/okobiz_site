@@ -71,5 +71,5 @@ export const DEFAULT_FORM: JobFormData = {
   order: 1
 };
 
-import { getClientLink } from "@/lib/clientUrl";
+import { getClientLink } from "@/lib/utils/clientUrl";
 

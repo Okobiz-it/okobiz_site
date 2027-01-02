@@ -3,12 +3,12 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import { QuotationPrintSheet } from "@/components/quotation/quotation-print-sheet";
 import { BillPrintSheet } from "@/components/quotation/bill-print-sheet";
 import { Button } from "@/components/ui/button";
 import { Printer, ArrowLeft, RefreshCw } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "@/lib/utils/toast";
 
 export default function QuotationPrintPage() {
   const params = useParams();

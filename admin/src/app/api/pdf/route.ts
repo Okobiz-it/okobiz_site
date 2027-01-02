@@ -1,4 +1,4 @@
-﻿import { requireAdmin } from "@/lib/auth";
+﻿import { requireAdmin } from "@/lib/server/auth";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import fs from "fs";

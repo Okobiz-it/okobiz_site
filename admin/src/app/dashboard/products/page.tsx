@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   Plus,
   Search,
@@ -16,8 +16,8 @@ import {
   List,
 } from "lucide-react";
 import ProductTable from "@/components/products/ProductTable";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 
 const ITEMS_PER_PAGE = 10;
 

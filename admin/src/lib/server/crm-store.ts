@@ -9,8 +9,8 @@ import {
   CrmOpportunity,
   CrmProject,
 } from "@/types/crm";
-import { DEFAULT_AUTOMATION_JOBS } from "./crm-default-customers";
-import { DEFAULT_CRM_STORE } from "./crm-default-store";
+import { DEFAULT_AUTOMATION_JOBS } from "../seeds/crm-default-customers";
+import { DEFAULT_CRM_STORE } from "../seeds/crm-default-store";
 
 export { DEFAULT_AUTOMATION_JOBS, DEFAULT_CRM_STORE };
 

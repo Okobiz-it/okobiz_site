@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { format } from "@/lib/date";
+import { format } from "@/lib/utils/date";
 import {
   OkobizHeaderBanner,
   OkobizWatermark,

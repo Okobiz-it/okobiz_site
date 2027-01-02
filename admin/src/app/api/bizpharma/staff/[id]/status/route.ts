@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
-import { buildBizPharmaProxyPayload, bizpharmaFetch } from "@/lib/bizpharma-client";
+import { getAdminSession } from "@/lib/server/auth";
+import { buildBizPharmaProxyPayload, bizpharmaFetch } from "@/lib/integrations/bizpharma-client";
 
 type RouteContext = { params: Promise<{ id: string }> };
 

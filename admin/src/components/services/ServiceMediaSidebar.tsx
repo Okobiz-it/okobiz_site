@@ -3,7 +3,7 @@
 import React from "react";
 import { Eye, Trash2, Loader2, UploadCloud } from "lucide-react";
 import { MediaShowcase } from "@/components/MediaShowcase";
-import { getClientLink } from "@/lib/clientUrl";
+import { getClientLink } from "@/lib/utils/clientUrl";
 import type { ServiceFormData } from "./serviceFormTypes";
 
 interface ServiceMediaSidebarProps {

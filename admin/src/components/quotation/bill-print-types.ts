@@ -1,4 +1,4 @@
-import { numberToWords } from "@/lib/number-to-words";
+import { numberToWords } from "@/lib/quotation/number-to-words";
 
 export interface BillRow {
   sl?: number | string;

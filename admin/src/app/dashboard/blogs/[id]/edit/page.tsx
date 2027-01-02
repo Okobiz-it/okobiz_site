@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { BlogForm } from "@/components/blogs/BlogForm";
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
-import { queryKeys } from "@/lib/query-client";
+import { queryKeys } from "@/lib/utils/query-client";
 
 export default function EditBlogPage() {
   const params = useParams();

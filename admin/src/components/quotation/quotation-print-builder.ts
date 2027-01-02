@@ -1,5 +1,5 @@
-﻿import { format } from "@/lib/date";
-import { numberToWords } from "@/lib/number-to-words";
+﻿import { format } from "@/lib/utils/date";
+import { numberToWords } from "@/lib/quotation/number-to-words";
 import { SoftwareRow, HardwareRow } from "./quotation-defaults";
 import {
   type QuotationPrintData,

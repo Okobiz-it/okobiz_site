@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ProductForm } from "@/components/products/ProductForm";
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 
 export default function EditProductPage() {
   const params = useParams();

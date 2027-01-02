@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { resolveConfirm, subscribeConfirm, type ConfirmVariant } from "@/lib/confirm";
+import { resolveConfirm, subscribeConfirm, type ConfirmVariant } from "@/lib/utils/confirm";
 
 export function ConfirmDialog() {
   const [pending, setPending] = useState<{

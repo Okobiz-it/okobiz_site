@@ -1,10 +1,10 @@
 "use client";
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import { MessageSquare, Trash2, Mail, Phone, Clock, CheckCircle2, AlertCircle, X } from "lucide-react";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 
 export default function InquiriesPage() {
   const queryClient = useQueryClient();

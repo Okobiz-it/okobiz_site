@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   Settings,
   Save,
@@ -24,7 +24,7 @@ import {
   Server
 } from "lucide-react";
 
-import { getClientUrl } from "@/lib/clientUrl";
+import { getClientUrl } from "@/lib/utils/clientUrl";
 
 export default function SettingsPage() {
   const clientUrl = getClientUrl();

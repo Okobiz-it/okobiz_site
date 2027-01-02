@@ -1,15 +1,15 @@
 "use client";
 
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { format } from "@/lib/date";
-import { numberToWords } from "@/lib/number-to-words";
+import { format } from "@/lib/utils/date";
+import { numberToWords } from "@/lib/quotation/number-to-words";
 import {
   OkobizHeaderBanner,
   OkobizWatermark,
   OkobizFooterBanner,
   OkobizLetterheadPage,
 } from "./okobiz-letterhead-page";
-import { paginateMeasured, nextFrame } from "@/lib/quotation-paginator";
+import { paginateMeasured, nextFrame } from "@/lib/quotation/quotation-paginator";
 import {
   type QuotationPrintData,
   type QuotationPageModel,

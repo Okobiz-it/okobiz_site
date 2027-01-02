@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { signToken, checkDefaultCredentials } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
+import { signToken, checkDefaultCredentials } from "@/lib/server/auth";
+import { connectDB } from "@/lib/server/mongodb";
 import AdminUser from "@/models/AdminUser";
 import bcrypt from "bcryptjs";
 

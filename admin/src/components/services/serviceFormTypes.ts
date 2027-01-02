@@ -1,4 +1,4 @@
-import { getYouTubeThumbnailUrl } from "@/lib/youtube";
+import { getYouTubeThumbnailUrl } from "@/lib/utils/youtube";
 import type { AmenityData } from "./AmenitiesManager";
 
 export interface WhyChooseItem {

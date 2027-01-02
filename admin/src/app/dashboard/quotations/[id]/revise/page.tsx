@@ -7,8 +7,8 @@ import { QuotationForm } from "@/components/quotation/quotation-form";
 import { BillForm } from "@/components/quotation/bill-form";
 import { RefreshCw, ArrowLeft, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getDocId, getNextRevisionRefNo } from "@/lib/quotation-revisions";
-import { apiJson } from "@/lib/query-client";
+import { getDocId, getNextRevisionRefNo } from "@/lib/quotation/quotation-revisions";
+import { apiJson } from "@/lib/utils/query-client";
 
 export default function ReviseQuotationPage() {
   const params = useParams();

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Tag, Plus, Edit2, Trash2, Check, X } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "@/lib/utils/toast";
 import { Textarea } from "@/components/ui/textarea";
 import type { ServiceFormData, PricingPlanForm } from "./serviceFormTypes";
 

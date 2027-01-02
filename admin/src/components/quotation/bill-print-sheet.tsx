@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { format } from "@/lib/date";
-import { nextFrame } from "@/lib/quotation-paginator-helpers";
+import { format } from "@/lib/utils/date";
+import { nextFrame } from "@/lib/quotation/quotation-paginator-helpers";
 import { QUOTATION_CSS } from "./quotation-print-types";
 import {
   type BillRow,

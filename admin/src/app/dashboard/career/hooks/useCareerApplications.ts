@@ -2,8 +2,8 @@
 
 import { useState, useMemo } from "react";
 import { JobApplication, EmailTemplateItem } from "../types";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 
 export function useCareerApplications(
   applications: JobApplication[],

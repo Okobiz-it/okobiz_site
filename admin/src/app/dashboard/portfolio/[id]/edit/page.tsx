@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { PortfolioForm } from "@/components/portfolio/PortfolioForm";
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
-import { queryKeys } from "@/lib/query-client";
+import { queryKeys } from "@/lib/utils/query-client";
 
 export default function EditPortfolioPage() {
   const params = useParams();

@@ -1,8 +1,8 @@
-﻿import { requireAdmin } from "@/lib/auth";
+﻿import { requireAdmin } from "@/lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
+import { connectDB } from "@/lib/server/mongodb";
 import { CrmAutomationJobModel } from "@/models/CrmRecord";
-import { DEFAULT_AUTOMATION_JOBS, getCrmStore, saveCrmStore } from "@/lib/crm-store";
+import { DEFAULT_AUTOMATION_JOBS, getCrmStore, saveCrmStore } from "@/lib/server/crm-store";
 
 export const dynamic = "force-dynamic";
 

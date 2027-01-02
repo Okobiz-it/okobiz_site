@@ -3,7 +3,7 @@
 import React from "react";
 import { Briefcase, X, Loader2 } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
-import { createSlug } from "@/lib/slug";
+import { createSlug } from "@/lib/utils/slug";
 import { JobOpening, DEPARTMENTS } from "../types";
 
 export interface JobFormData {

@@ -1,8 +1,8 @@
 "use client";
 import React from "react";
 import { Menu, ExternalLink } from "lucide-react";
-import ThemeToggle from "@/components/ThemeToggle";
-import { getClientUrl } from "@/lib/clientUrl";
+import ThemeToggle from "@/components/layout/ThemeToggle";
+import { getClientUrl } from "@/lib/utils/clientUrl";
 
 interface HeaderProps {
   onMenuToggle?: () => void;

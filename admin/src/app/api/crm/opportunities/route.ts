@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
+import { connectDB } from "@/lib/server/mongodb";
 import { CrmOpportunityModel, CrmProjectModel } from "@/models/CrmRecord";
-import { getCrmStore, saveCrmStore } from "@/lib/crm-store";
-import { getAdminSession } from "@/lib/auth";
+import { getCrmStore, saveCrmStore } from "@/lib/server/crm-store";
+import { getAdminSession } from "@/lib/server/auth";
 
 export const dynamic = "force-dynamic";
 

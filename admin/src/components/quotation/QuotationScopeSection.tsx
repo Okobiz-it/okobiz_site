@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { numberToWords } from "@/lib/number-to-words";
+import { numberToWords } from "@/lib/quotation/number-to-words";
 import type { SoftwareRow } from "./quotation-defaults";
 import { SyncedSoftwareRow } from "./SyncedSoftwareRow";
 

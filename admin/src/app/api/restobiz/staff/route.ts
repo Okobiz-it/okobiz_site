@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
-import { buildRestobizProxyPayload, restobizFetch } from "@/lib/restobiz-client";
+import { getAdminSession } from "@/lib/server/auth";
+import { buildRestobizProxyPayload, restobizFetch } from "@/lib/integrations/restobiz-client";
 
 export async function GET() {
   try {

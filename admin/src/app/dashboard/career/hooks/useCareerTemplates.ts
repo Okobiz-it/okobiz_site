@@ -3,8 +3,8 @@
 import { useState, useMemo } from "react";
 import { EmailTemplateItem } from "../types";
 import { TemplateFormData } from "../components/EmailTemplatesTab";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 
 export function useCareerTemplates(
   templates: EmailTemplateItem[],

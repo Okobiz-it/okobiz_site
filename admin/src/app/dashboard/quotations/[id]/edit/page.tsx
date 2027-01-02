@@ -7,7 +7,7 @@ import { QuotationForm } from "@/components/quotation/quotation-form";
 import { BillForm } from "@/components/quotation/bill-form";
 import { RefreshCw, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 
 export default function EditQuotationPage() {
   const params = useParams();

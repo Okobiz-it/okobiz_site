@@ -1,4 +1,4 @@
-import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
+import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/utils/youtube";
 import type { ProductFormState } from "./types";
 
 export function buildProductPayload(form: ProductFormState, cleanSlug: string) {

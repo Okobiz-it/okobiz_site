@@ -1,9 +1,9 @@
-﻿import { requireAdmin } from "@/lib/auth";
+﻿import { requireAdmin } from "@/lib/server/auth";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
-import { getDataStore, saveDatastore } from "@/lib/dataStore";
+import { connectDB } from "@/lib/server/mongodb";
+import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
 import SiteSetting from "@/models/SiteSetting";
 import { DEFAULT_UNIFIED_TERMS_AND_CONDITIONS } from "@/components/quotation/quotation-defaults";
 

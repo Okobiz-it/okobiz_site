@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-client";
+import { queryKeys } from "@/lib/utils/query-client";
 import Link from "next/link";
 import {
   Package,
@@ -15,14 +15,14 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
-import { isYouTubeUrl } from "@/lib/youtube";
+import { isYouTubeUrl } from "@/lib/utils/youtube";
 import { ProductFormState, DEFAULT_PRODUCT_FORM } from "./types";
 import RichTextEditor from "@/components/RichTextEditor";
 import TechnologyIconPicker from "@/components/TechnologyIconPicker";
-import { createSlug } from "@/lib/slug";
-import { toast } from "@/lib/toast";
+import { createSlug } from "@/lib/utils/slug";
+import { toast } from "@/lib/utils/toast";
 import { Textarea } from "@/components/ui/textarea";
-import { getClientLink } from "@/lib/clientUrl";
+import { getClientLink } from "@/lib/utils/clientUrl";
 import { buildProductPayload } from "./productPayload";
 import { ProductPricingSection } from "./ProductPricingSection";
 import { ProductReviewsSection } from "./ProductReviewsSection";

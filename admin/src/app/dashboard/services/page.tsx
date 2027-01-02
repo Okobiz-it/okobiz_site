@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   Edit2,
   Server,
@@ -18,10 +18,10 @@ import {
   EyeOff,
   ShieldCheck
 } from "lucide-react";
-import { cleanSnippet } from "@/lib/richText";
-import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { getClientLink } from "@/lib/clientUrl";
-import { toast } from "@/lib/toast";
+import { cleanSnippet } from "@/lib/utils/richText";
+import { isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/utils/youtube";
+import { getClientLink } from "@/lib/utils/clientUrl";
+import { toast } from "@/lib/utils/toast";
 
 export default function ServicesPage() {
   const queryClient = useQueryClient();

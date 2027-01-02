@@ -3,7 +3,7 @@
 import React from "react";
 import { Images, Globe, Phone, CheckCircle2, Star, Eye, Sparkles } from "lucide-react";
 import { MediaShowcase } from "@/components/MediaShowcase";
-import { getClientLink } from "@/lib/clientUrl";
+import { getClientLink } from "@/lib/utils/clientUrl";
 import type { ProductFormState } from "./types";
 
 interface ProductSidebarSectionProps {

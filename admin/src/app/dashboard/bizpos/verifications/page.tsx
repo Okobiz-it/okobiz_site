@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   ShieldCheck,
   Search,
@@ -17,8 +17,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
-import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/utils/toast";
+import { confirmAction } from "@/lib/utils/confirm";
 import { paginateList } from "@/components/crm/crm-ui";
 import {
   type TabKey,

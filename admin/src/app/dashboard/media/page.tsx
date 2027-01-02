@@ -1,9 +1,9 @@
 "use client";
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiJson, queryKeys } from "@/lib/query-client";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 import {
   FolderOpen,
   Plus,

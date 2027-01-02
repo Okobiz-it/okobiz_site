@@ -2,11 +2,11 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { getDataStore, saveDatastore } from "@/lib/dataStore";
-import { connectDB } from "@/lib/mongodb";
+import { getDataStore, saveDatastore } from "@/lib/server/dataStore";
+import { connectDB } from "@/lib/server/mongodb";
 import MediaAsset from "@/models/MediaAsset";
-import { uploadToCloudinary, deleteFromCloudinary } from "@/lib/cloudinary";
-import { requireAdmin } from "@/lib/auth";
+import { uploadToCloudinary, deleteFromCloudinary } from "@/lib/server/cloudinary";
+import { requireAdmin } from "@/lib/server/auth";
 
 const ALLOWED_IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
 const ALLOWED_VIDEO_EXTS = new Set([".mp4", ".webm", ".mov", ".ogg", ".avi", ".mkv"]);

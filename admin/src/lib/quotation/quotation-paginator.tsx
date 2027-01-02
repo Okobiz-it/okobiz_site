@@ -11,8 +11,8 @@ import {
 import { QuotationPageShell } from "@/components/quotation/quotation-print-blocks";
 import { compileNarrativeText } from "@/components/quotation/quotation-print-text";
 import { tokenizeHtmlBlocks, assembleBlocks } from "@/components/quotation/quotation-print-builder";
-import { format } from "@/lib/date";
-import { numberToWords } from "@/lib/number-to-words";
+import { format } from "@/lib/utils/date";
+import { numberToWords } from "@/lib/quotation/number-to-words";
 import {
   nextFrame,
   createSandbox,

@@ -1,11 +1,11 @@
 import fs from "fs";
 import path from "path";
-import { createSlug } from "./slug";
+import { createSlug } from "../utils/slug";
 import type { DataStoreSchema } from "./dataStoreSchema";
-import { DEFAULT_STORE_PART1 } from "./defaultStorePart1";
-import { DEFAULT_STORE_SERVICES } from "./defaultStoreServices";
-import { DEFAULT_STORE_PRODUCTS } from "./defaultStoreProducts";
-import { DEFAULT_STORE_REST } from "./defaultStoreRest";
+import { DEFAULT_STORE_PART1 } from "../seeds/defaultStorePart1";
+import { DEFAULT_STORE_SERVICES } from "../seeds/defaultStoreServices";
+import { DEFAULT_STORE_PRODUCTS } from "../seeds/defaultStoreProducts";
+import { DEFAULT_STORE_REST } from "../seeds/defaultStoreRest";
 
 export type { DataStoreSchema };
 

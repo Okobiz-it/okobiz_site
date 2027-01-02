@@ -1,4 +1,4 @@
-﻿import type { DataStoreSchema } from "./dataStoreSchema";
+﻿import type { DataStoreSchema } from "../server/dataStoreSchema";
 
 export const DEFAULT_STORE_REST: Pick<DataStoreSchema, "inquiries" | "settings" | "jobs" | "jobApplications" | "emailTemplates"> = {
   inquiries: [

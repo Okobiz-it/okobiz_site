@@ -3,9 +3,9 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { apiJson, queryKeys } from "@/lib/query-client";
-import { confirmAction } from "@/lib/confirm";
-import { toast } from "@/lib/toast";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
+import { confirmAction } from "@/lib/utils/confirm";
+import { toast } from "@/lib/utils/toast";
 import {
   Plus,
   Edit2,
@@ -28,7 +28,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { PortfolioGridCard } from "./PortfolioGridCard";
-import { cleanSnippet } from "@/lib/richText";
+import { cleanSnippet } from "@/lib/utils/richText";
 import { Textarea } from "@/components/ui/textarea";
 
 const ITEMS_PER_PAGE = 12;

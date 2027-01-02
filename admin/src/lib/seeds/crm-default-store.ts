@@ -1,4 +1,4 @@
-﻿import type { CrmStoreSchema } from "./crm-store";
+﻿import type { CrmStoreSchema } from "../server/crm-store";
 import { DEFAULT_AUTOMATION_JOBS, DEFAULT_CRM_SALESMEN } from "./crm-default-customers";
 import { DEFAULT_CRM_CUSTOMERS } from "./crm-default-salesmen";
 

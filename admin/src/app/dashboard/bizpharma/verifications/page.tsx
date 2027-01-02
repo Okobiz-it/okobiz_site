@@ -4,8 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, RefreshCw, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/lib/toast";
-import { apiJson, queryKeys } from "@/lib/query-client";
+import { toast } from "@/lib/utils/toast";
+import { apiJson, queryKeys } from "@/lib/utils/query-client";
 import {
   type TabKey,
   type DatePreset,
